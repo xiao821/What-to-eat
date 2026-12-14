@@ -1,0 +1,16 @@
+name = "foodnote-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-14"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "foodnote-db"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "PHOTOS"
+bucket_name = "foodnote-private-photos"
+
+[vars]
+APP_NAME = "Foodnote"

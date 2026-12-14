@@ -1,0 +1,8 @@
+.DS_Store
+.env
+.dart_tool/
+.packages
+.pub-cache/
+build/
+node_modules/
+.wrangler/
