@@ -70,7 +70,7 @@ npm ci
 npm run build:app
 ```
 
-这一步生成 `dist/build/app/` 下的 App 资源，**不是 APK**。随后在 HBuilderX 对项目选择“发行 → 原生 App 云打包”，选 Android 并提交云端任务；等待任务明确显示已提交/打包完成，再下载 APK。H5 使用 `npm run build:h5`，不会生成 App 原生资源。
+这一步生成 `dist/build/app/` 下的 App 原生资源，**不是 APK**。HBuilderX 的 CLI 编译器对未指定平台的 `uni build` 默认构建 H5；从 CLI 源项目直接打开打包流程可能仍只得到 H5。原生资源构建完成后，在 HBuilderX 导入 `uniapp/dist/build/app/` 目录进行 App 运行/调试，再从该 App 资源目标进入“发行 → 原生 App 云打包”，选 Android 并提交云端任务。确认界面出现云端任务进度后，再下载 APK。H5 使用 `npm run build:h5`。
 
 HBuilderX 使用步骤：
 
