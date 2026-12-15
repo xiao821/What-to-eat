@@ -104,14 +104,13 @@ npx wrangler deploy
 
 `BOOTSTRAP_SECRET` 只用于第一次初始化账号。部署后可调用：
 
+运行仓库中的交互脚本。它会隐藏密钥和新密码输入，并避免把密码写入命令历史：
+
 ```bash
-curl -X POST 'https://<worker-url>/auth/bootstrap' \
-  -H 'content-type: application/json' \
-  -H 'x-bootstrap-secret: <BOOTSTRAP_SECRET>' \
-  -d '{"email":"your-email@example.com","password":"a-password-at-least-12-chars"}'
+python3 scripts/bootstrap_account.py
 ```
 
-该接口只在数据库中没有用户时有效。账号密码请使用新选择的强密码，不要复用发在聊天中的旧密码。初始化完成后可以删除 Secret：
+默认 Worker 地址已经预填。该接口只在数据库中没有用户时有效。请使用新的强密码，不要复用曾发在聊天中的密码。初始化完成后可以删除 Secret：
 
 ```bash
 npx wrangler secret delete BOOTSTRAP_SECRET
