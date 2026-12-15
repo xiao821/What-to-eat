@@ -86,15 +86,15 @@ npm install
 npm run typecheck
 ```
 
-登录 Cloudflare 并创建线上资源：
+Cloudflare 线上资源已创建：D1 `foodnote-db`、私有 R2 Bucket `foodnote-private-photos`。D1 表结构已通过控制台初始化，`wrangler.toml` 已绑定这两个资源。
+
+首次部署前，先登录 Cloudflare：
 
 ```bash
 npx wrangler login
-npx wrangler d1 create foodnote-db
-npx wrangler r2 bucket create foodnote-private-photos
 ```
 
-将 D1 命令输出的 `database_id` 写入 `cloudflare/wrangler.toml`，替换其中的 `REPLACE_WITH_D1_DATABASE_ID`，然后执行：
+然后在 `cloudflare/` 目录执行：
 
 ```bash
 npx wrangler d1 migrations apply foodnote-db --remote
@@ -111,7 +111,7 @@ curl -X POST 'https://<worker-url>/auth/bootstrap' \
   -d '{"email":"your-email@example.com","password":"a-password-at-least-12-chars"}'
 ```
 
-该接口只在数据库中没有用户时有效。初始化完成后可以删除 Secret：
+该接口只在数据库中没有用户时有效。账号密码请使用新选择的强密码，不要复用发在聊天中的旧密码。初始化完成后可以删除 Secret：
 
 ```bash
 npx wrangler secret delete BOOTSTRAP_SECRET
@@ -129,7 +129,16 @@ npx wrangler dev --local
 
 ### 2. Flutter App
 
-安装 Flutter SDK 后：
+推荐使用 GitHub Actions 构建 Android APK，这样本机不用安装 Flutter SDK 或 Android 模拟器：
+
+1. 打开仓库的 **Actions → Build Android APK → Run workflow**。
+2. 输入已部署的 Worker 地址，例如 `https://foodnote-api.<subdomain>.workers.dev`。
+3. 等待任务完成后，在运行结果的 Artifacts 区域下载 `what-to-eat-android-debug` 并解压。
+4. 将 `app-debug.apk` 传到 Android 手机安装。首次安装时，Android 会询问是否允许安装此来源的应用。
+
+此工作流构建的是用于个人安装测试的 debug APK。之后若要发布到应用商店，需要配置正式签名和商店发布流程。
+
+如本机已经安装 Flutter SDK，也可以：
 
 ```bash
 cd app

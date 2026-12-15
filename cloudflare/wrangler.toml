@@ -5,7 +5,7 @@ compatibility_date = "2026-12-14"
 [[d1_databases]]
 binding = "DB"
 database_name = "foodnote-db"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "b3eee07c-f178-4bd3-805c-7a4fc4ab588d"
 migrations_dir = "migrations"
 
 [[r2_buckets]]
