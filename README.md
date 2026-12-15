@@ -62,6 +62,16 @@ npm run dev:h5
 
 打开终端显示的本地地址，在浏览器开发者工具中查看 Console 和 Network。客户端 API 地址在 `uniapp/src/lib/api.js`，当前为 `https://eat.211508.xyz`。本地 H5 默认连接现有线上后端，保存和删除会影响自己的真实记录。
 
+Android/iOS 云打包还需要 CLI 原生运行时 `@dcloudio/uni-app-plus`，其版本必须和 `@dcloudio/vite-plugin-uni` 一致。构建 App 原生资源：
+
+```bash
+cd uniapp
+npm ci
+npm run build:app
+```
+
+这一步生成 `dist/build/app/` 下的 App 资源，**不是 APK**。随后在 HBuilderX 对项目选择“发行 → 原生 App 云打包”，选 Android 并提交云端任务；等待任务明确显示已提交/打包完成，再下载 APK。H5 使用 `npm run build:h5`，不会生成 App 原生资源。
+
 HBuilderX 使用步骤：
 
 1. 安装 HBuilderX（App 开发版），导入仓库内的 **`uniapp/` 目录**。
