@@ -88,6 +88,8 @@ npm run typecheck
 
 Cloudflare 线上资源已创建：D1 `foodnote-db`、私有 R2 Bucket `foodnote-private-photos`。D1 表结构已通过控制台初始化，`wrangler.toml` 已绑定这两个资源。
 
+Worker 已绑定自定义域名：`https://eat.211508.xyz`。Android/iOS 客户端构建时优先使用这个地址；`workers.dev` 地址仍可用于管理和回退测试。
+
 首次部署前，先登录 Cloudflare：
 
 ```bash
@@ -131,7 +133,7 @@ npx wrangler dev --local
 推荐使用 GitHub Actions 构建 Android APK，这样本机不用安装 Flutter SDK 或 Android 模拟器：
 
 1. 打开仓库的 **Actions → Build Android APK → Run workflow**。
-2. 输入已部署的 Worker 地址，例如 `https://foodnote-api.<subdomain>.workers.dev`。
+2. 输入 `https://eat.211508.xyz`（也可以输入 `https://foodnote-api.1454097327.workers.dev` 作为回退地址）。
 3. 等待任务完成后，在运行结果的 Artifacts 区域下载 `what-to-eat-android-debug` 并解压。
 4. 将 `app-debug.apk` 传到 Android 手机安装。首次安装时，Android 会询问是否允许安装此来源的应用。
 
@@ -207,3 +209,13 @@ DELETE /wheel-items/:id
 ## License
 
 This project is currently for personal use. Add a license before distributing it publicly.
+
+## 手机调试排查 · Mobile troubleshooting
+
+如果登录按钮长时间显示“正在登录”，请安装最新 APK 后先点击登录页的“测试服务器连接”。新版本会在 20 秒后停止请求，并显示具体原因。也可以在手机浏览器打开：
+
+```text
+https://eat.211508.xyz/health
+```
+
+如果浏览器能显示 `{"ok":true,"app":"Foodnote"}`，但 App 仍无法连接，请确认安装的是最新 GitHub Actions 构建的 APK，并卸载旧 APK 后重新安装。当前客户端会显示 HTTP 状态、超时和网络错误，不会再无限等待。

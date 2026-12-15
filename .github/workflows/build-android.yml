@@ -4,7 +4,8 @@ on:
   workflow_dispatch:
     inputs:
       api_base_url:
-        description: Deployed Cloudflare Worker URL, for example https://foodnote-api.<subdomain>.workers.dev
+        description: API address for the app
+        default: https://eat.211508.xyz
         required: true
         type: string
 

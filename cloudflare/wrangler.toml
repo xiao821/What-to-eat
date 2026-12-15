@@ -13,4 +13,4 @@ binding = "PHOTOS"
 bucket_name = "foodnote-private-photos"
 
 [vars]
-APP_NAME = "Foodnote"
+APP_NAME = "吃了没"
