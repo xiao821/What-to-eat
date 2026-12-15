@@ -1,221 +1,93 @@
 # 吃了没 · What-to-eat
 
-一个面向个人使用的私密饮食记录与“今天吃什么”转盘 App。
+一个只给自己使用的私密饮食记录和“今天吃什么”小应用。客户端使用 **uni-app + Vue 3**，可以在 HBuilderX 里直接运行到浏览器或连接 Android/iPhone 真机调试；后端使用 Cloudflare Workers、D1 和私有 R2。
 
-**吃了没**帮助你记录吃过的店铺和菜品，保存评价、分类、位置文字、备注与照片；当你不知道吃什么时，可以从自定义转盘中随机选出一个选项。第一版默认只有自己的账号可以访问数据，不提供公开动态或社交功能。
+> 这次客户端从 Flutter 切换到了 uni-app。手机不能访问旧 `workers.dev` 域名的问题也已通过自定义域名解决，客户端固定连接 `https://eat.211508.xyz`。
 
-> This is a private, personal food diary and decision-wheel app.
-> It records shops, dishes, ratings, categories, text locations, notes, and photos, and helps choose what to eat with customizable wheels. The first version is private by default and does not include a public social feed.
+## 当前功能
 
-## 当前版本 · Current scope
+- 邮箱密码登录、会话保存在本机
+- 饮食记录列表，支持下拉刷新、删除记录
+- 添加菜名、店铺、分类、价格、好评/一般/踩雷、日期、位置和备注
+- 选择并上传饮食照片到私有 R2
+- 自定义分类
+- “今天吃什么”转盘，可新增和删除选项
+- 连接错误和服务状态诊断，不会无限停在登录状态
+- Android/iOS 名称为“吃了没”
 
-### 已实现 · Implemented
-
-- 邮箱密码登录；首次部署时只允许初始化一个个人账号
-- 饮食记录：菜名、店铺、分类、好评/一般/差评、位置文字、备注和用餐日期
-- 每条记录最多 5 张图片；客户端压缩后上传到私有 Cloudflare R2
-- 图片只能通过已登录的 Worker 接口读取、删除，R2 不使用公开图片 URL
-- 预置分类：米饭/快餐、火锅、烤肉、粉面、奶茶/饮品、小吃、早餐、夜宵、西餐、日料/韩餐、甜品、其他
-- 自定义分类的增删
-- 自定义“吃什么”转盘、转盘选项的增删和权重
-- Android 与 iPhone 的 Flutter 工程骨架
-
-- Email/password sign-in; the first deployment can initialize one personal account
-- Food records with dish, shop, category, rating, text location, notes, and date
-- Up to five photos per record; images are compressed on the client before upload
-- Private R2 images are served only through authenticated Worker endpoints
-- Built-in food categories plus custom categories
-- Custom decision wheels with add/remove items and item weights
-- Flutter project structure for Android and iOS
-
-### 暂不包含 · Not included yet
-
-- 地图和定位 API
-- 外卖平台订单自动导入
-- OCR 识别订单截图
-- 多用户共享、评论和公开主页
-- App 内数据导出和云端备份界面
-- 相机拍照（当前版本从系统相册选择图片）
-
-## 技术架构 · Architecture
-
-```text
-Flutter App (Android / iOS)
-          │ HTTPS
-          ▼
-Cloudflare Workers  ── authentication, authorization, API, image access
-       ┌──┴──┐
-       ▼     ▼
-Cloudflare D1       Cloudflare R2
-text data           private photos
-```
-
-- **Flutter**：跨平台客户端、表单、转盘、图片压缩和安全会话存储
-- **Cloudflare Workers**：后端 API、登录、权限检查、密码派生、图片上传和读取
-- **Cloudflare D1**：用户、会话、分类、饮食记录、图片元数据和转盘数据
-- **Cloudflare R2**：私有图片对象存储
-- **Cloudflare DNS/Pages**：可用于绑定域名、部署隐私政策或后续网页管理页面
-
-## 项目目录 · Repository layout
+## 项目结构
 
 ```text
 .
-├── app/                    # Flutter Android/iOS application
-│   ├── lib/main.dart       # Current app entry and screens
-│   ├── android/            # Android native project
-│   ├── ios/                # iOS native project
-│   ├── pubspec.yaml        # Flutter dependencies
-│   └── test/               # Flutter widget tests
-├── cloudflare/             # Cloudflare backend
-│   ├── src/index.ts        # Workers API
-│   ├── migrations/         # D1 schema migrations
-│   ├── wrangler.toml       # D1/R2 bindings and deployment config
-│   └── package.json        # Wrangler/TypeScript scripts
-└── README.md
+├── uniapp/                  # 新客户端，HBuilderX 可直接导入
+│   ├── src/pages/           # 登录、记录、添加记录、转盘、分类
+│   ├── src/lib/api.js       # API、登录会话、图片上传
+│   ├── src/pages.json
+│   └── src/manifest.json
+├── cloudflare/              # Workers 后端
+│   ├── src/index.ts
+│   ├── migrations/
+│   └── wrangler.toml
+├── scripts/                 # 个人账号初始化脚本
+└── .github/workflows/       # H5 构建检查
 ```
 
-## 本地开发 · Local development
+## 数据现状
 
-### 1. Cloudflare Worker
+线上 D1 中已有你的私密账号和一条「酸汤面」记录，记录没有丢。旧 Flutter APK 使用 `workers.dev` 域名，手机网络无法连这个地址时，列表就取不到数据。当前 API 使用自定义域名 `https://eat.211508.xyz`；在新版客户端可以通过“测试服务器连接”确认手机是否连通。
 
-需要 Node.js 22.19 或更高版本。先安装 Wrangler 依赖：
+饮食记录的价格字段以分存储在 `food_records.price_cents`。API 已支持此字段，uni-app 新建记录页会将人民币价格转换为分后保存并显示。
+
+## 用 HBuilderX 调试
+
+1. 安装 HBuilderX（App 开发版）和 Node.js 22 LTS。
+2. 在 HBuilderX 选择 **文件 → 导入 → 从本地目录导入**，选择仓库里的 `uniapp/` 文件夹。
+3. 第一次使用 npm CLI 时，在 `uniapp/` 目录运行 `npm install`。
+4. 在 HBuilderX 选择 **运行 → 运行到浏览器 → Chrome**，可用浏览器 DevTools 查看网络请求、console 和 Vue 页面。
+5. Android 真机连接电脑并开启 USB 调试后，选择 **运行 → 运行到手机或模拟器**。iPhone 可用 HBuilderX 连接 Mac/Xcode 真机调试。
+6. 也可在终端运行 `npm run dev:h5` 做 H5 预览；GitHub Actions 会在客户端改动后构建一个 H5 预览包。
+
+建议优先用浏览器 DevTools 检查 Network 面板：登录接口是 `POST /auth/login`，饮食列表是 `GET /records?limit=200`，添加接口是 `POST /records`。手机真机可以点登录页的“测试服务器连接”，或直接用手机浏览器打开 [API 健康检查](https://eat.211508.xyz/health)。
+
+> Android APK 可在 HBuilderX 中通过发行/云打包生成。APK 安装后显示“吃了没”；开发调试可直接运行到手机，不需要每次都重新打包。发布到应用商店前还需要配置包名、证书和正式签名。
+
+## Cloudflare 后端
+
+线上资源已经创建并部署：
+
+- Worker：`foodnote-api`
+- 自定义 API：`https://eat.211508.xyz`
+- D1：`foodnote-db`
+- 私有图片桶：`foodnote-private-photos`
+
+健康检查：`GET https://eat.211508.xyz/health`，成功时返回 `{"ok":true,"app":"吃了没"}`。
+
+Worker 本地类型检查与部署：
 
 ```bash
 cd cloudflare
 npm install
 npm run typecheck
-```
-
-Cloudflare 线上资源已创建：D1 `foodnote-db`、私有 R2 Bucket `foodnote-private-photos`。D1 表结构已通过控制台初始化，`wrangler.toml` 已绑定这两个资源。
-
-Worker 已绑定自定义域名：`https://eat.211508.xyz`。Android/iOS 客户端构建时优先使用这个地址；`workers.dev` 地址仍可用于管理和回退测试。
-
-首次部署前，先登录 Cloudflare：
-
-```bash
-npx wrangler login
-```
-
-然后在 `cloudflare/` 目录执行：
-
-```bash
-npx wrangler d1 migrations apply foodnote-db --remote
-npx wrangler secret put BOOTSTRAP_SECRET
 npx wrangler deploy
 ```
 
-`BOOTSTRAP_SECRET` 只用于第一次初始化账号。部署后可调用：
+Cloudflare Worker 账号创建是一次性的，`BOOTSTRAP_SECRET` 已用于初始化当前个人账号；不要把账号密码或 Secret 提交到代码或聊天中。
 
-运行仓库中的交互脚本。它会隐藏密钥和新密码输入，并避免把密码写入命令历史：
+## 本地数据/隐私
 
-```bash
-python3 scripts/bootstrap_account.py
-```
+数据库业务行按登录用户隔离。R2 Bucket 保持私有，图片通过带会话鉴权的 Worker API 读取；客户端不会获得公开 R2 链接。手机端只有 App 本地存会话 token，不保存账号密码。
 
-默认 Worker 地址已经预填。该接口只在数据库中没有用户时有效。请使用新的强密码，不要复用曾发在聊天中的密码。初始化完成后可以删除 Secret：
-
-```bash
-npx wrangler secret delete BOOTSTRAP_SECRET
-```
-
-本地 Worker 可以使用：
-
-```bash
-printf 'BOOTSTRAP_SECRET=local-only-secret\n' > .dev.vars
-npx wrangler d1 migrations apply foodnote-db --local
-npx wrangler dev --local
-```
-
-不要提交 `.dev.vars`、Cloudflare API Token、生产密码或任何登录 Token。
-
-### 2. Flutter App
-
-推荐使用 GitHub Actions 构建 Android APK，这样本机不用安装 Flutter SDK 或 Android 模拟器：
-
-1. 打开仓库的 **Actions → Build Android APK → Run workflow**。
-2. 输入 `https://eat.211508.xyz`（也可以输入 `https://foodnote-api.1454097327.workers.dev` 作为回退地址）。
-3. 等待任务完成后，在运行结果的 Artifacts 区域下载 `what-to-eat-android-debug` 并解压。
-4. 将 `app-debug.apk` 传到 Android 手机安装。首次安装时，Android 会询问是否允许安装此来源的应用。
-
-此工作流构建的是用于个人安装测试的 debug APK。之后若要发布到应用商店，需要配置正式签名和商店发布流程。
-
-如本机已经安装 Flutter SDK，也可以：
-
-```bash
-cd app
-flutter pub get
-flutter test
-flutter analyze
-flutter run --dart-define=API_BASE_URL=https://<worker-url>
-```
-
-当前客户端会把会话 Token 写入系统安全存储。图片从系统相册选择，上传前压缩为 JPEG。Android 和 iOS 的发布还需要各自的签名、应用图标、包名和商店账号配置。
-
-## 磁盘空间说明 · Disk usage
-
-Flutter SDK、Android SDK、iOS Simulator 和构建缓存不属于本仓库，也不会被提交到 Git。它们可能占用较多磁盘空间：
-
-- Flutter SDK 通常约 1–2GB
-- Android SDK 和模拟器镜像可能额外占用数 GB
-- Flutter 项目的 `.dart_tool/`、`build/` 和插件缓存属于临时文件，已加入 `.gitignore`
-- 本地开发后可以删除项目内的 `.dart_tool/` 和 `build/`，之后运行 `flutter pub get` 会重新生成
-- 不需要模拟器时，可以只连接实体 Android/iPhone 设备测试
-- 生成工程后，如果磁盘紧张，可以删除本地 Flutter SDK；仓库中的源码不会受影响，之后重新安装 SDK 即可
-
-The Flutter SDK, Android SDK, iOS Simulator images, and build caches are local development tools. They are not part of this repository and are excluded from Git. They can be removed or cleaned when disk space is limited.
-
-## 数据与隐私 · Data and privacy
-
-- D1 中的每条业务数据都绑定 `user_id`
-- R2 Bucket 保持私有，图片对象 key 不直接暴露给客户端
-- Worker 只接受有效会话 Token 的读写请求
-- 密码使用 PBKDF2-SHA256 派生后保存，数据库只保存会话 Token 的 SHA-256 摘要
-- 当前 Worker 的 CORS 为兼容移动端暂时开放；绑定正式域名后应收窄到自己的客户端来源
-- 目前没有 App 内导出功能，重要数据应定期通过数据库备份或后续导出功能保存
-
-## API 概览 · API overview
+## API 概览
 
 ```text
-POST   /auth/bootstrap
 POST   /auth/login
 POST   /auth/logout
-GET    /categories
-POST   /categories
-DELETE /categories/:id
-GET    /records
-POST   /records
-PATCH  /records/:id
-DELETE /records/:id
+GET    /health
+GET/POST/DELETE       /categories
+GET/POST/PATCH/DELETE /records
 POST   /records/:id/images
-GET    /images/:id
-DELETE /images/:id
-GET    /wheels
-POST   /wheels
-DELETE /wheels/:id
-POST   /wheels/:id/items
-DELETE /wheel-items/:id
+GET/DELETE            /images/:id
+GET/POST/DELETE       /wheels
+POST                  /wheels/:id/items
+DELETE                /wheel-items/:id
 ```
-
-## 验证 · Validation
-
-当前本地验证包括：
-
-- D1 migration applied successfully in a local Wrangler database
-- Worker TypeScript typecheck passes
-- Local API smoke test passes for bootstrap, categories, records, wheels, and duplicate-bootstrap protection
-- Flutter widget test passes
-- Flutter analyzer reports no code errors; only SDK deprecation notices for the current Material API
-
-## License
-
-This project is currently for personal use. Add a license before distributing it publicly.
-
-## 手机调试排查 · Mobile troubleshooting
-
-如果登录按钮长时间显示“正在登录”，请安装最新 APK 后先点击登录页的“测试服务器连接”。新版本会在 20 秒后停止请求，并显示具体原因。也可以在手机浏览器打开：
-
-```text
-https://eat.211508.xyz/health
-```
-
-如果浏览器能显示 `{"ok":true,"app":"Foodnote"}`，但 App 仍无法连接，请确认安装的是最新 GitHub Actions 构建的 APK，并卸载旧 APK 后重新安装。当前客户端会显示 HTTP 状态、超时和网络错误，不会再无限等待。

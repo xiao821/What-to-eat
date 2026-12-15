@@ -6,3 +6,7 @@
 build/
 node_modules/
 .wrangler/
+
+**/dist/
+**/unpackage/
+uniapp/.hbuilderx/
