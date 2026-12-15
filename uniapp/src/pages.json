@@ -1,14 +1,46 @@
 {
   "pages": [
-    { "path": "pages/login/index", "style": { "navigationStyle": "custom" } },
-    { "path": "pages/records/index", "style": { "navigationStyle": "custom", "enablePullDownRefresh": true } },
-    { "path": "pages/record-add/index", "style": { "navigationStyle": "custom" } },
-    { "path": "pages/wheel/index", "style": { "navigationStyle": "custom" } },
-    { "path": "pages/categories/index", "style": { "navigationStyle": "custom" } }
+    {
+      "path": "pages/login/index",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/records/index",
+      "style": {
+        "navigationStyle": "custom",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
+      "path": "pages/record-add/index",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/wheel/index",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/categories/index",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/profile/index",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    }
   ],
   "globalStyle": {
     "navigationBarTextStyle": "black",
     "navigationBarTitleText": "吃了没",
-    "backgroundColor": "#fbf7f2"
+    "backgroundColor": "#fffdf6"
   }
 }

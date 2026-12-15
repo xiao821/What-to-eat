@@ -1,122 +1,585 @@
 <template>
-  <view class="page-shell">
-    <view class="topbar">
-      <view><text class="eyebrow">今天也好好吃饭</text><text class="page-title">吃了没</text></view>
-      <view class="top-actions">
-        <text class="icon-button" @click="openCategories">分类</text>
-        <text class="icon-button" @click="openWheel">转盘</text>
-      </view>
-    </view>
-    <view class="summary-row">
-      <view class="summary-card"><text class="summary-number">{{ records.length }}</text><text class="summary-label">条记录</text></view>
-      <view class="summary-card"><text class="summary-number">{{ goodCount }}</text><text class="summary-label">次好吃</text></view>
-    </view>
-    <view class="section-heading"><text>最近吃过</text><text class="muted" @click="loadRecords">刷新</text></view>
-    <view v-if="loading" class="state-card"><text class="spinner">●</text><text>正在读取记录…</text></view>
-    <view v-else-if="error" class="state-card error-state"><text>{{ error }}</text><button class="retry-button" @click="loadRecords">重试</button></view>
-    <view v-else-if="!records.length" class="empty-card"><text class="empty-emoji">🍚</text><text class="empty-title">还没有记录</text><text class="muted">记下第一顿，之后更容易想起喜欢的味道。</text><button class="primary-button small" @click="addRecord">记一笔</button></view>
+  <view class="screen with-nav records-screen">
+    <view class="page-header"
+      ><text class="little-brand">饭<text>食光小记</text></text
+      ><text class="header-title">吃了没</text
+      ><button class="icon-btn" aria-label="设置" @click="profile">
+        <AppIcon name="settings" :size="21" /></button
+    ></view>
+    <view class="search-box"
+      ><AppIcon name="search" :size="17" /><input
+        v-model="search"
+        placeholder="搜索记录…"
+        placeholder-style="color:#b5ada0"
+        class="search-input" /><button
+        v-if="search"
+        class="icon-btn clear-search"
+        aria-label="清空搜索"
+        @click="search = ''"
+      >
+        <AppIcon name="close" :size="14" /></button
+    ></view>
+    <scroll-view scroll-x class="filter-scroll" :show-scrollbar="false"
+      ><view class="filter-row"
+        ><view
+          :class="['filter-pill', { active: !filter }]"
+          @click="filter = ''"
+          >全部</view
+        ><view
+          v-for="cat in categories"
+          :key="cat.id"
+          :class="['filter-pill', { active: filter === cat.id }]"
+          @click="filter = cat.id"
+          >{{ cat.name }}</view
+        ></view
+      ></scroll-view
+    >
+    <view class="list-caption"
+      ><text>{{ search ? "搜索结果" : "每一顿，都有好味道" }}</text
+      ><text>{{ visibleRecords.length }} 条记录</text></view
+    >
+    <view v-if="loading" class="empty-state">正在翻开你的饮食小记…</view>
+    <view v-else-if="error" class="error-box" @click="loadRecords"
+      >{{ error }} · 点击重试</view
+    >
+    <view v-else-if="!visibleRecords.length" class="empty-state"
+      ><image src="/static/food/rice.svg" /><text>{{
+        records.length
+          ? "没有找到对应记录，换个关键词试试。"
+          : "还没记下今天的味道，来记第一笔吧。"
+      }}</text
+      ><button
+        v-if="!records.length"
+        class="yellow-button empty-add"
+        @click="addRecord"
+      >
+        记一笔
+      </button></view
+    >
     <view v-else class="record-list">
-      <view v-for="record in records" :key="record.id" class="record-card">
-        <view class="record-head">
-          <view class="dish-icon">{{ categoryEmoji(record.category_name) }}</view>
-          <view class="record-main">
-            <view class="dish-line"><text class="dish-name">{{ record.dish_name }}</text><text :class="['rating', record.rating]">{{ ratingLabel(record.rating) }}</text></view>
-            <text class="record-meta">{{ record.shop_name || '店铺未填写' }}<text v-if="record.category_name"> · {{ record.category_name }}</text></text>
-          </view>
-          <text class="more" @click="recordMenu(record)">•••</text>
-        </view>
-        <view class="record-foot">
-          <text>{{ formatDate(record.eaten_at) }}</text>
-          <text v-if="record.price_cents != null" class="price">¥{{ (record.price_cents / 100).toFixed(2) }}</text>
-        </view>
-        <text v-if="record.notes" class="record-notes">{{ record.notes }}</text>
-        <text v-if="record.images && record.images.length" class="photo-count">📷 {{ record.images.length }} 张照片已保存</text>
+      <view
+        v-for="record in visibleRecords"
+        :key="record.id"
+        class="record-row"
+        @click="openRecord(record)"
+      >
+        <view
+          class="record-cover"
+          :style="{
+            background: foodVisual(record.category_name || record.dish_name)
+              .color,
+          }"
+          ><image
+            v-if="thumbnails[record.id]"
+            :src="thumbnails[record.id]"
+            mode="aspectFill"
+            class="food-photo"
+          /><image
+            v-else
+            :src="foodSrc(record.category_name || record.dish_name)"
+            mode="aspectFit"
+            class="food-placeholder"
+          /><view v-if="record.images?.length" class="photo-dot"
+            ><AppIcon name="camera" :size="11" /><text>{{
+              record.images.length
+            }}</text></view
+          ></view
+        >
+        <view class="record-content"
+          ><view class="record-title-row"
+            ><text class="record-name">{{ record.dish_name }}</text
+            ><button
+              class="icon-btn row-more"
+              aria-label="记录操作"
+              @click.stop="recordMenu(record)"
+            >
+              <AppIcon name="more" :size="18" /></button></view
+          ><text class="record-shop">{{
+            record.shop_name || "好好吃饭的一天"
+          }}</text
+          ><view class="rating-row"
+            ><view :class="['rating-face', record.rating]">{{
+              record.rating === "good"
+                ? "◡"
+                : record.rating === "bad"
+                  ? "⌢"
+                  : "−"
+            }}</view
+            ><text :class="['rating-label', record.rating]">{{
+              ratingLabel(record.rating)
+            }}</text></view
+          ><view class="record-location"
+            ><AppIcon name="pin" :size="10" /><text>{{
+              record.location_text || record.category_name || "位置未填写"
+            }}</text></view
+          ><view class="record-meta"
+            ><text>{{ formatDate(record.eaten_at) }}</text
+            ><text class="record-price">{{
+              record.price_cents != null
+                ? "¥" +
+                  (record.price_cents / 100).toFixed(2).replace(/\.00$/, "")
+                : "未记价格"
+            }}</text></view
+          ></view
+        >
       </view>
     </view>
-    <view class="bottom-actions">
-      <button class="secondary-button" @click="logout">退出登录</button>
-      <button class="primary-button" @click="addRecord">＋ 记一笔</button>
-    </view>
+    <view v-if="records.length && !loading" class="list-end"
+      ><view></view><text>好好吃饭，慢慢记录</text><view></view
+    ></view>
+    <BottomNav active="records" />
+    <view v-if="selected" class="sheet-shade" @click.self="selected = null"
+      ><view class="sheet"
+        ><view class="sheet-heading"
+          ><text>{{ selected.dish_name }}</text
+          ><button
+            class="icon-btn"
+            aria-label="关闭详情"
+            @click="selected = null"
+          >
+            <AppIcon name="close" /></button></view
+        ><view class="detail-sub"
+          ><text>{{ selected.shop_name || "店铺未填写" }}</text
+          ><text>{{
+            selected.price_cents != null
+              ? "¥" + (selected.price_cents / 100).toFixed(2)
+              : ""
+          }}</text></view
+        ><view class="detail-labels"
+          ><text>{{ ratingLabel(selected.rating) }}</text
+          ><text v-if="selected.category_name">{{
+            selected.category_name
+          }}</text
+          ><text>{{ formatDate(selected.eaten_at) }}</text></view
+        ><text v-if="selected.location_text" class="detail-note">{{
+          selected.location_text
+        }}</text
+        ><text v-if="selected.notes" class="detail-note">{{
+          selected.notes
+        }}</text
+        ><view class="detail-images"
+          ><image
+            v-for="(src, index) in detailImages"
+            :key="index"
+            :src="src"
+            mode="aspectFill"
+            @click="preview(index)" /></view
+        ><text v-if="loadingPhotos" class="muted">正在加载照片…</text
+        ><button class="outline-button" @click="selected = null">
+          收好这份回忆
+        </button></view
+      ></view
+    >
   </view>
 </template>
-
 <script>
-import { request, clearToken } from '../../lib/api'
-import { guardAuth, formatDate, ratingLabel, toast } from '../../lib/common'
+import AppIcon from "../../components/AppIcon.vue";
+import BottomNav from "../../components/BottomNav.vue";
+import { request, privateImage } from "../../lib/api";
+import { guardAuth, formatDate, ratingLabel, toast } from "../../lib/common";
+import { foodVisual, foodSrc } from "../../lib/visuals";
 export default {
-  data() { return { records: [], loading: true, error: '' } },
-  computed: { goodCount() { return this.records.filter(item => item.rating === 'good').length } },
-  onLoad() { if (guardAuth()) this.loadRecords() },
-  onShow() { if (uni.getStorageSync('chi-le-me-session')) this.loadRecords() },
-  onPullDownRefresh() { this.loadRecords().finally(() => uni.stopPullDownRefresh()) },
-  methods: {
-    formatDate, ratingLabel,
-    async loadRecords() {
-      if (!guardAuth()) return
-      this.loading = true; this.error = ''
-      try {
-        const data = await request('/records?limit=200')
-        this.records = Array.isArray(data) ? data : []
-      } catch (error) { this.error = error.message || '读取记录失败。' }
-      finally { this.loading = false }
-    },
-    categoryEmoji(name) {
-      if (/火锅/.test(name || '')) return '🍲'
-      if (/奶茶|饮品/.test(name || '')) return '🧋'
-      if (/烤肉/.test(name || '')) return '🥩'
-      if (/粉面/.test(name || '')) return '🍜'
-      if (/早餐/.test(name || '')) return '🥪'
-      return '🍽️'
-    },
-    addRecord() { uni.navigateTo({ url: '/pages/record-add/index' }) },
-    openWheel() { uni.navigateTo({ url: '/pages/wheel/index' }) },
-    openCategories() { uni.navigateTo({ url: '/pages/categories/index' }) },
-    recordMenu(record) {
-      uni.showActionSheet({ itemList: ['删除这条记录'], success: async ({ tapIndex }) => {
-        if (tapIndex !== 0) return
-        try { await request(`/records/${record.id}`, { method: 'DELETE' }); this.records = this.records.filter(item => item.id !== record.id); toast('已删除') }
-        catch (error) { toast(error.message || '删除失败') }
-      } })
-    },
-    logout() { clearToken(); uni.reLaunch({ url: '/pages/login/index' }) },
+  components: { AppIcon, BottomNav },
+  data() {
+    return {
+      records: [],
+      categories: [],
+      loading: true,
+      error: "",
+      search: "",
+      filter: "",
+      thumbnails: {},
+      selected: null,
+      detailImages: [],
+      loadingPhotos: false,
+    };
   },
-}
+  computed: {
+    visibleRecords() {
+      const q = this.search.trim().toLowerCase();
+      return this.records.filter(
+        (r) =>
+          (!this.filter || r.category_id === this.filter) &&
+          (!q ||
+            [r.dish_name, r.shop_name, r.notes, r.location_text].some((v) =>
+              (v || "").toLowerCase().includes(q),
+            )),
+      );
+    },
+  },
+  onShow() {
+    if (guardAuth()) {
+      const saved = uni.getStorageSync("chi-le-me-filter");
+      if (saved) {
+        this.filter = saved;
+        uni.removeStorageSync("chi-le-me-filter");
+      }
+      this.loadRecords();
+    }
+  },
+  onPullDownRefresh() {
+    this.loadRecords().finally(() => uni.stopPullDownRefresh());
+  },
+  methods: {
+    formatDate,
+    ratingLabel,
+    foodVisual,
+    foodSrc,
+    async loadRecords() {
+      if (this.fetching) return;
+      this.fetching = true;
+      this.loading = true;
+      this.error = "";
+      try {
+        const [rows, cats] = await Promise.all([
+          request("/records?limit=200"),
+          request("/categories"),
+        ]);
+        this.records = Array.isArray(rows) ? rows : [];
+        this.categories = cats;
+        this.loadThumbnails();
+      } catch (e) {
+        this.error = e.message;
+      } finally {
+        this.loading = false;
+        this.fetching = false;
+      }
+    },
+    async loadThumbnails() {
+      for (const r of this.records) {
+        if (r.images?.length && !this.thumbnails[r.id]) {
+          try {
+            this.thumbnails[r.id] = await privateImage(r.images[0].id);
+          } catch {
+            /* Keep the food illustration when a private photo cannot load. */
+          }
+        }
+      }
+    },
+    async openRecord(r) {
+      this.selected = r;
+      this.detailImages = [];
+      this.loadingPhotos = true;
+      try {
+        for (const item of r.images || []) {
+          const src = await privateImage(item.id);
+          if (this.selected?.id !== r.id) return;
+          this.detailImages.push(src);
+        }
+      } catch (e) {
+        toast(e.message);
+      } finally {
+        this.loadingPhotos = false;
+      }
+    },
+    preview(index) {
+      uni.previewImage({ urls: this.detailImages, current: index });
+    },
+    profile() {
+      uni.reLaunch({ url: "/pages/profile/index" });
+    },
+    addRecord() {
+      uni.navigateTo({ url: "/pages/record-add/index" });
+    },
+    recordMenu(record) {
+      uni.showActionSheet({
+        itemList: ["查看详情", "删除记录"],
+        success: ({ tapIndex }) => {
+          if (tapIndex === 0) {
+            this.openRecord(record);
+            return;
+          }
+          uni.showModal({
+            title: "删除记录",
+            content: `确定删除“${record.dish_name}”？`,
+            confirmColor: "#bb6658",
+            success: async (r) => {
+              if (!r.confirm) return;
+              try {
+                await request(`/records/${record.id}`, { method: "DELETE" });
+                this.records = this.records.filter(
+                  (item) => item.id !== record.id,
+                );
+                toast("记录已删除");
+              } catch (e) {
+                toast(e.message);
+              }
+            },
+          });
+        },
+      });
+    },
+  },
+};
 </script>
-
 <style scoped>
-.page-shell { min-height: 100vh; padding: 62rpx 34rpx 190rpx; background: #fbf7f2; }
-.topbar { display: flex; justify-content: space-between; align-items: center; }
-.eyebrow { display: block; color: #9a8174; font-size: 23rpx; margin-bottom: 8rpx; }
-.page-title { display: block; font-size: 50rpx; font-weight: 800; color: #38251d; }
-.top-actions { display: flex; gap: 12rpx; }
-.icon-button { padding: 16rpx 22rpx; border-radius: 30rpx; color: #8a4d34; background: #f2e5dc; font-size: 24rpx; }
-.summary-row { display: flex; gap: 18rpx; margin-top: 34rpx; }
-.summary-card { flex: 1; padding: 22rpx 26rpx; border-radius: 22rpx; background: #fff; border: 1rpx solid #f0e4dc; }
-.summary-number { font-size: 40rpx; font-weight: 800; color: #a44f32; margin-right: 10rpx; }
-.summary-label { color: #8c7a70; font-size: 23rpx; }
-.section-heading { margin: 42rpx 2rpx 20rpx; display: flex; justify-content: space-between; font-size: 31rpx; font-weight: 700; }
-.muted { color: #9a877c; font-size: 23rpx; font-weight: 400; }
-.record-list { display: flex; flex-direction: column; gap: 18rpx; }
-.record-card { padding: 26rpx; border-radius: 24rpx; background: #fff; box-shadow: 0 8rpx 24rpx #5433210a; }
-.record-head { display: flex; align-items: center; gap: 18rpx; }
-.dish-icon { width: 72rpx; height: 72rpx; display: flex; align-items: center; justify-content: center; border-radius: 22rpx; background: #fff0e6; font-size: 38rpx; }
-.record-main { flex: 1; min-width: 0; }
-.dish-line { display: flex; align-items: center; gap: 12rpx; }
-.dish-name { font-size: 30rpx; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rating { flex: none; padding: 6rpx 12rpx; font-size: 20rpx; border-radius: 18rpx; background: #e7f3e7; color: #467249; }
-.rating.bad { color: #a74a40; background: #ffebe8; }.rating.ok { color: #8a6a32; background: #fff4da; }
-.record-meta { display: block; margin-top: 8rpx; color: #8c7a70; font-size: 23rpx; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.more { padding: 8rpx; color: #9a877c; letter-spacing: 2rpx; }
-.record-foot { margin: 24rpx 0 0 90rpx; display: flex; justify-content: space-between; color: #9a877c; font-size: 22rpx; }
-.price { color: #a44f32; font-weight: 700; font-size: 25rpx; }
-.record-notes { display: block; margin: 16rpx 0 0 90rpx; color: #55443b; line-height: 1.4; font-size: 24rpx; }
-.photo-count { display: block; margin: 14rpx 0 0 90rpx; color: #977666; font-size: 22rpx; }
-.state-card, .empty-card { margin-top: 22rpx; padding: 54rpx 30rpx; display: flex; flex-direction: column; align-items: center; gap: 20rpx; border-radius: 24rpx; background: white; text-align: center; color: #79685e; }
-.error-state { color: #982f28; word-break: break-word; line-height: 1.45; }
-.retry-button { margin-top: 8rpx; padding: 0 38rpx; height: 72rpx; line-height: 72rpx; border-radius: 36rpx; color: white; background: #a44f32; font-size: 24rpx; }
-.empty-emoji { font-size: 74rpx; }.empty-title { font-size: 32rpx; color: #38251d; font-weight: 700; }
-.bottom-actions { position: fixed; z-index: 2; left: 0; right: 0; bottom: 0; display: flex; gap: 18rpx; padding: 20rpx 30rpx calc(20rpx + env(safe-area-inset-bottom)); background: #fbf7f2ef; box-shadow: 0 -8rpx 28rpx #5433210a; }
-.primary-button, .secondary-button { flex: 1; height: 92rpx; line-height: 92rpx; border: 0; border-radius: 48rpx; font-size: 28rpx; font-weight: 700; }
-.primary-button { color: #fff; background: #a44f32; }.secondary-button { color: #8a5944; background: #f1e5dc; }
-.small { flex: none; width: 260rpx; height: 78rpx; line-height: 78rpx; margin-top: 8rpx; }
+.records-screen {
+  background: #fdfcf9;
+  padding-left: 20px;
+  padding-right: 20px;
+}
+.records-screen .page-header {
+  margin-bottom: 8px;
+}
+.little-brand {
+  width: 36px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  font-family: serif;
+  color: #8b7e6c;
+  font-size: 18px;
+  line-height: 1.2;
+}
+.little-brand text {
+  font-family: inherit;
+  font-size: 6px;
+  white-space: nowrap;
+  letter-spacing: 1px;
+  margin-top: 2px;
+}
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 37px;
+  background: #f0efec;
+  border-radius: 9px;
+  padding: 0 11px;
+}
+.search-input {
+  font-size: 12px;
+  flex: 1;
+  min-width: 0;
+}
+.clear-search {
+  width: 20px;
+  height: 28px;
+}
+.filter-scroll {
+  white-space: nowrap;
+  width: 100%;
+  margin-top: 16px;
+}
+.filter-row {
+  display: flex;
+  gap: 9px;
+  width: max-content;
+  padding: 0 1px 5px;
+}
+.filter-pill {
+  padding: 7px 12px;
+  border-radius: 20px;
+  font-size: 11px;
+  background: #f3f0e9;
+  color: #6b6356;
+  cursor: pointer;
+}
+.filter-pill.active {
+  background: #ffd748;
+  color: #48391b;
+  font-weight: 600;
+}
+.list-caption {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: #b3aa9a;
+  margin: 15px 1px 7px;
+}
+.record-row {
+  display: flex;
+  gap: 13px;
+  padding: 17px 0;
+  border-bottom: 1px solid #eeeae2;
+  cursor: pointer;
+}
+.record-cover {
+  width: 91px;
+  height: 104px;
+  flex: none;
+  border-radius: 11px;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.food-photo {
+  width: 100%;
+  height: 100%;
+}
+.food-placeholder {
+  width: 80%;
+  height: 80%;
+}
+.photo-dot {
+  position: absolute;
+  bottom: 5px;
+  left: 6px;
+  background: #fffdf4da;
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  border-radius: 8px;
+  padding: 2px 5px;
+  font-size: 8px;
+}
+.record-content {
+  flex: 1;
+  min-width: 0;
+}
+.record-title-row {
+  display: flex;
+  align-items: center;
+  height: 22px;
+  justify-content: space-between;
+  gap: 5px;
+}
+.record-name {
+  font-size: 14px;
+  font-weight: 650;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.row-more {
+  width: 22px;
+  height: 25px;
+  margin-right: -3px;
+}
+.record-shop {
+  display: block;
+  color: #a19889;
+  font-size: 10px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  margin: 3px 0 8px;
+}
+.rating-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.rating-face {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #ffe17c;
+  color: #8f6a1c;
+  font-size: 16px;
+  line-height: 13px;
+  text-align: center;
+  position: relative;
+}
+.rating-face:before {
+  content: "••";
+  position: absolute;
+  left: 4px;
+  top: -4px;
+  font-size: 9px;
+  letter-spacing: 2px;
+}
+.rating-face.bad {
+  background: #f4baa6;
+  color: #ae5044;
+}
+.rating-face.ok {
+  background: #e9ddbe;
+  color: #8c7c52;
+}
+.rating-label {
+  font-size: 10px;
+  color: #ae975d;
+}
+.rating-label.bad {
+  color: #be7566;
+}
+.record-location {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  color: #a49a8b;
+  font-size: 9px;
+  margin-top: 7px;
+  height: 12px;
+}
+.record-location text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.record-location image {
+  opacity: 0.5;
+}
+.record-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 9px;
+  color: #b3aa9c;
+}
+.record-price {
+  font-size: 12px;
+  color: #615744;
+  font-weight: 550;
+}
+.list-end {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 9px;
+  color: #c1b5a3;
+  padding-top: 30px;
+}
+.list-end view {
+  width: 20px;
+  height: 1px;
+  background: #e7decd;
+}
+.empty-add {
+  max-width: 180px;
+  margin: 24px auto;
+}
+.detail-sub {
+  display: flex;
+  justify-content: space-between;
+  color: #8e8068;
+  font-size: 14px;
+  margin-bottom: 18px;
+}
+.detail-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.detail-labels text {
+  font-size: 11px;
+  padding: 5px 10px;
+  border-radius: 12px;
+  background: #f9edc9;
+  color: #8b7340;
+}
+.detail-note {
+  display: block;
+  font-size: 13px;
+  line-height: 1.7;
+  margin-bottom: 14px;
+  color: #776b56;
+}
+.detail-images {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+.detail-images image {
+  width: calc(50% - 4px);
+  height: 130px;
+  border-radius: 10px;
+}
 </style>

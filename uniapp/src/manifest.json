@@ -2,16 +2,25 @@
   "name": "吃了没",
   "appid": "__UNI__CHILEME",
   "description": "私密饮食记录和今天吃什么转盘",
-  "versionName": "0.1.0",
-  "versionCode": "10",
+  "versionName": "0.2.0",
+  "versionCode": "20",
   "transformPx": false,
   "app-plus": {
     "usingComponents": true,
     "compilerVersion": 3,
     "distribute": {
-      "android": { "permissions": [ "<uses-permission android:name=\"android.permission.INTERNET\"/>" ] },
+      "android": {
+        "permissions": [
+          "<uses-permission android:name=\"android.permission.INTERNET\"/>"
+        ]
+      },
       "ios": {}
     }
   },
-  "h5": { "title": "吃了没" }
+  "h5": {
+    "title": "吃了没"
+  },
+  "uniStatistics": {
+    "enable": false
+  }
 }
