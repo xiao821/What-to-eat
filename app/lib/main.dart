@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
@@ -16,7 +18,8 @@ class FoodnoteApp extends StatelessWidget {
   const FoodnoteApp({super.key});
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: '食记',
+        title: '吃了没',
+        debugShowCheckedModeBanner: false,
         theme: ThemeData(
             colorScheme:
                 ColorScheme.fromSeed(seedColor: const Color(0xffdc704a)),
@@ -34,18 +37,38 @@ class Api {
       };
   Future<dynamic> request(String method, String path, [Object? body]) async {
     if (apiBaseUrl.isEmpty) {
-      throw Exception('请用 --dart-define=API_BASE_URL=https://你的 Worker 域名 启动');
+      throw Exception('App 未配置 API 地址，请重新安装最新构建。');
     }
     final u = uri(path);
-    final response = switch (method) {
-      'GET' => await http.get(u, headers: headers),
-      'POST' => await http.post(u, headers: headers, body: jsonEncode(body)),
-      'DELETE' => await http.delete(u, headers: headers),
-      _ => throw Exception('Unsupported request'),
-    };
-    final decoded = response.body.isEmpty ? null : jsonDecode(response.body);
+    late final http.Response response;
+    try {
+      final pending = switch (method) {
+        'GET' => http.get(u, headers: headers),
+        'POST' => http.post(u, headers: headers, body: jsonEncode(body)),
+        'DELETE' => http.delete(u, headers: headers),
+        _ => throw Exception('不支持的请求方式'),
+      };
+      response = await pending.timeout(const Duration(seconds: 20));
+    } on TimeoutException {
+      throw Exception('连接超时。请检查手机网络，或在手机浏览器打开 $apiBaseUrl/health 测试服务是否可达。');
+    } on SocketException catch (error) {
+      throw Exception('手机无法连接服务器：${error.message}。请先在手机浏览器打开 $apiBaseUrl/health 测试网络。');
+    } on http.ClientException catch (error) {
+      throw Exception('网络请求失败：${error.message}');
+    }
+    dynamic decoded;
+    try {
+      decoded = response.body.isEmpty ? null : jsonDecode(response.body);
+    } on FormatException {
+      throw Exception('服务器返回了无法识别的内容（HTTP ${response.statusCode}）。');
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception(decoded is Map ? decoded['error'] ?? '请求失败' : '请求失败');
+      final message = decoded is Map ? decoded['error']?.toString() : null;
+      if (response.statusCode == 401) throw Exception('邮箱或密码不正确。');
+      if (response.statusCode == 403) {
+        throw Exception('服务器拒绝了连接（HTTP 403）。请用手机浏览器打开 $apiBaseUrl/health；若出现 Cloudflare 拦截页面，请把该现象告诉我。');
+      }
+      throw Exception(message ?? '请求失败（HTTP ${response.statusCode}）');
     }
     return decoded;
   }
@@ -62,9 +85,9 @@ class Api {
           ..headers['authorization'] = 'Bearer $token';
     request.files.add(http.MultipartFile.fromBytes('file', compressed,
         filename: 'photo.jpg', contentType: MediaType('image', 'jpeg')));
-    final response = await request.send();
+    final response = await request.send().timeout(const Duration(seconds: 30));
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception('图片上传失败');
+      throw Exception('图片上传失败（HTTP ${response.statusCode}）');
     }
   }
 }
@@ -114,7 +137,7 @@ class _RootPageState extends State<RootPage> {
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key, required this.api, required this.onLogin});
   final Api api;
-  final ValueChanged<String> onLogin;
+  final Future<void> Function(String token) onLogin;
   @override
   State<LoginPage> createState() => _LoginPageState();
 }
@@ -123,61 +146,186 @@ class _LoginPageState extends State<LoginPage> {
   final email = TextEditingController();
   final password = TextEditingController();
   bool busy = false;
+  bool obscurePassword = true;
   String? error;
+
+  @override
+  void dispose() {
+    email.dispose();
+    password.dispose();
+    super.dispose();
+  }
+
   Future<void> login() async {
+    if (busy) return;
+    if (email.text.trim().isEmpty || password.text.isEmpty) {
+      setState(() => error = '请填写邮箱和密码。');
+      return;
+    }
     setState(() {
       busy = true;
       error = null;
     });
     try {
-      final result = await widget.api.request('POST', '/auth/login',
-          {'email': email.text.trim(), 'password': password.text});
-      widget.onLogin(result['token'] as String);
+      final result = await widget.api.request('POST', '/auth/login', {
+        'email': email.text.trim(),
+        'password': password.text,
+      });
+      final token = result is Map ? result['token'] : null;
+      if (token is! String || token.isEmpty) {
+        throw Exception('服务器未返回登录凭证，请稍后重试。');
+      }
+      await widget.onLogin(token);
     } catch (e) {
-      setState(() => error = e.toString().replaceFirst('Exception: ', ''));
+      if (mounted) {
+        setState(() => error = e.toString().replaceFirst('Exception: ', ''));
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-      body: Center(
-          child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Padding(
-                  padding: const EdgeInsets.all(28),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.ramen_dining, size: 56),
-                    const SizedBox(height: 12),
-                    Text('我的食记',
-                        style: Theme.of(context).textTheme.headlineMedium),
-                    const SizedBox(height: 28),
-                    TextField(
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Scaffold(
+      backgroundColor: const Color(0xfffff8f2),
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 30),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight - 60),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 82,
+                          height: 82,
+                          decoration: BoxDecoration(
+                            color: const Color(0xffffe5d6),
+                            borderRadius: BorderRadius.circular(26),
+                          ),
+                          child: const Icon(Icons.ramen_dining_rounded,
+                              size: 46, color: Color(0xffa44f32)),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Text('吃了没',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context)
+                              .textTheme
+                              .headlineLarge
+                              ?.copyWith(fontWeight: FontWeight.w800, color: const Color(0xff38251d))),
+                      const SizedBox(height: 8),
+                      Text('记下喜欢的每一口，也帮你决定下一顿。',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: const Color(0xff806d63))),
+                      const SizedBox(height: 34),
+                      TextField(
                         controller: email,
                         keyboardType: TextInputType.emailAddress,
-                        decoration: const InputDecoration(
-                            labelText: '邮箱', border: OutlineInputBorder())),
-                    const SizedBox(height: 12),
-                    TextField(
+                        textInputAction: TextInputAction.next,
+                        autofillHints: const [AutofillHints.username, AutofillHints.email],
+                        decoration: InputDecoration(
+                          labelText: '邮箱',
+                          prefixIcon: const Icon(Icons.mail_outline_rounded),
+                          filled: true,
+                          fillColor: Colors.white,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+                          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: Color(0xffeadbd1))),
+                          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide(color: colors.primary, width: 1.5)),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      TextField(
                         controller: password,
-                        obscureText: true,
-                        decoration: const InputDecoration(
-                            labelText: '密码', border: OutlineInputBorder()),
-                        onSubmitted: (_) => login()),
-                    if (error != null)
-                      Padding(
-                          padding: const EdgeInsets.only(top: 10),
-                          child: Text(error!,
-                              style: TextStyle(
-                                  color: Theme.of(context).colorScheme.error))),
-                    const SizedBox(height: 18),
-                    SizedBox(
-                        width: double.infinity,
+                        obscureText: obscurePassword,
+                        textInputAction: TextInputAction.done,
+                        autofillHints: const [AutofillHints.password],
+                        onSubmitted: (_) => login(),
+                        decoration: InputDecoration(
+                          labelText: '密码',
+                          prefixIcon: const Icon(Icons.lock_outline_rounded),
+                          suffixIcon: IconButton(
+                            tooltip: obscurePassword ? '显示密码' : '隐藏密码',
+                            onPressed: () => setState(() => obscurePassword = !obscurePassword),
+                            icon: Icon(obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                          ),
+                          filled: true,
+                          fillColor: Colors.white,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+                          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: Color(0xffeadbd1))),
+                          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide(color: colors.primary, width: 1.5)),
+                        ),
+                      ),
+                      if (error != null) ...[
+                        const SizedBox(height: 16),
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(color: const Color(0xffffe9e5), borderRadius: BorderRadius.circular(14)),
+                          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            const Icon(Icons.error_outline, color: Color(0xffb23b32)),
+                            const SizedBox(width: 10),
+                            Expanded(child: Text(error!, style: const TextStyle(color: Color(0xff8e2d27), height: 1.35))),
+                          ]),
+                        ),
+                      ],
+                      const SizedBox(height: 22),
+                      SizedBox(
+                        height: 56,
                         child: FilledButton(
-                            onPressed: busy ? null : login,
-                            child: Text(busy ? '正在登录…' : '登录'))),
-                  ])))));
+                          onPressed: busy ? null : login,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xffa44f32),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                          ),
+                          child: busy
+                              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+                              : const Text('登录', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextButton.icon(
+                        onPressed: busy ? null : () async {
+                          setState(() { busy = true; error = null; });
+                          try {
+                            final health = await widget.api.request('GET', '/health');
+                            if (mounted) setState(() => error = health is Map && health['ok'] == true ? null : '服务已连接，但健康检查响应异常。');
+                            if (mounted && health is Map && health['ok'] == true) {
+                              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('服务器连接正常')));
+                            }
+                          } catch (e) {
+                            if (mounted) setState(() => error = e.toString().replaceFirst('Exception: ', ''));
+                          } finally {
+                            if (mounted) setState(() => busy = false);
+                          }
+                        },
+                        icon: const Icon(Icons.wifi_tethering_rounded, size: 18),
+                        label: const Text('测试服务器连接'),
+                        style: TextButton.styleFrom(foregroundColor: const Color(0xff8a5944)),
+                      ),
+                      const SizedBox(height: 4),
+                      const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        Icon(Icons.lock_rounded, size: 15, color: Color(0xff9a877c)),
+                        SizedBox(width: 6),
+                        Text('仅自己可见 · 私密保存', style: TextStyle(color: Color(0xff9a877c), fontSize: 13)),
+                      ]),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class DiaryPage extends StatefulWidget {
@@ -201,7 +349,7 @@ class _DiaryPageState extends State<DiaryPage> {
       switch (value) { 'good' => '好评', 'bad' => '差评', _ => '一般' };
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('我的食记'), actions: [
+        appBar: AppBar(title: const Text('吃了没'), actions: [
           IconButton(
               tooltip: '吃什么转盘',
               onPressed: () => Navigator.push(
