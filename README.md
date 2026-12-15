@@ -1,101 +1,148 @@
 # 吃了没 · What-to-eat
 
-一个只给自己使用的私密饮食记录和“今天吃什么”小应用。客户端使用 **uni-app + Vue 3**，可以在 HBuilderX 里直接运行到浏览器或连接 Android/iPhone 真机调试；后端使用 Cloudflare Workers、D1 和私有 R2。
+一个个人使用、默认私密的饮食记录 App，也帮你决定“今天吃什么”。当前版本 **0.3.0**，客户端使用 **uni-app + Vue 3**，后端使用 **Cloudflare Workers + D1 + 私有 R2**。
 
-> 这次客户端从 Flutter 切换到了 uni-app。手机不能访问旧 `workers.dev` 域名的问题也已通过自定义域名解决，客户端固定连接 `https://eat.211508.xyz`。
+A private food journal and meal decision app for personal use. Built with uni-app and Vue 3, backed by Cloudflare Workers, D1, and private R2 storage. Current version: **0.3.0**.
 
-## 当前功能
+## 功能 · Features
 
-- 邮箱密码登录、会话保存在本机
-- 饮食记录列表，支持下拉刷新、删除记录
-- 添加菜名、店铺、分类、价格、好评/一般/踩雷、日期、位置和备注
-- 选择并上传饮食照片到私有 R2
-- 自定义分类
-- “今天吃什么”转盘，可新增和删除选项
-- 登录请求超时提示，网络错误不会无限等待（登录页不提供连接测试按钮）
-- Android/iOS 名称为“吃了没”
+| 功能                     | 目前支持                                                                   |
+| ------------------------ | -------------------------------------------------------------------------- |
+| 登录 / Sign-in           | 邮箱密码登录、退出登录、本机会话保存，请求超时及网络错误提示               |
+| 饮食记录 / Food journal  | 新增、查看、编辑、删除；菜名、店铺、分类、价格、评价、日期、文字位置、备注 |
+| 查找 / Search            | 搜索菜名、店铺、备注或位置；分类筛选；下拉刷新，当前最多读取最近 200 条    |
+| 照片 / Photos            | 每条最多 5 张；JPEG、PNG、WebP，单张最大 5 MB；编辑时保留、添加或移除照片  |
+| 图片预览 / Image preview | 点击列表照片直接打开图片查看器；点击记录文字打开详情，详情照片同样可预览   |
+| 详情 / Record details    | 按店铺、日期、价格、评价、位置、备注、照片分区，底部固定“关闭 / 编辑记录”  |
+| 分类 / Categories        | 新增、删除、修改名称，从 14 个统一风格食物图标中选择并同步保存             |
+| 转盘 / Meal wheel        | 新建转盘、新增/删除选项、随机选择、按权重分配扇区，顶部指针指向结果        |
+| 页面布局 / Layout        | 主页面固定标题和底部操作，中间内容独立滚动；分类和详情弹层也可独立滚动     |
 
-## 项目结构
+价格以人民币元输入，最多两位小数，在 D1 中以整数分保存；空白表示未记价格，0 元是有效金额。编辑价格或备注时，未改变日期就会保留原始用餐时间。删除分类不会删除饮食记录，记录会变成未分类。
+
+Records can be edited without recreating them or losing existing photos. Prices are stored as integer cents. Category icon choices persist across devices; older categories automatically use a name-based icon until you choose one.
+
+## 界面与 App 图标 · UI and launcher icon
+
+界面使用奶油白、暖黄色和本地食物 SVG 插画。导航图标、食物图标和转盘指针均随项目打包，不依赖远程图标字体，也不受手机 emoji 样式影响。登录页保留简洁的邮箱密码入口，没有连接测试按钮。
+
+**手机桌面的 App 图标尚未定稿，也未配置正式的多尺寸启动图标。** 登录页的饭碗插画是界面素材，不代表已经确定了桌面图标。后续确定图标后，在 HBuilderX 的 `manifest.json → App 图标配置` 中生成 Android/iOS 所需尺寸。
+
+The launcher icon is **not finalized**. The in-app food mascot is UI artwork. A production launcher icon and native signing configuration are still required before release.
+
+## 项目结构 · Project structure
 
 ```text
 .
-├── uniapp/                  # 新客户端，HBuilderX 可直接导入
-│   ├── src/pages/           # 登录、记录、添加记录、转盘、分类
-│   ├── src/lib/api.js       # API、登录会话、图片上传
-│   ├── src/pages.json
-│   └── src/manifest.json
-├── cloudflare/              # Workers 后端
-│   ├── src/index.ts
-│   ├── migrations/
-│   └── wrangler.toml
-├── scripts/                 # 个人账号初始化脚本
-└── .github/workflows/       # H5 构建检查
+├── uniapp/                       # uni-app Vue 3 客户端，导入此目录
+│   ├── src/pages/                # 登录、记录、记录编辑、分类、转盘、我的
+│   ├── src/components/           # 导航、图标、记录详情弹层
+│   ├── src/lib/                  # API、会话、金额/日期、转盘计算
+│   ├── src/static/               # 本地图标及插画
+│   ├── src/manifest.json         # App 名称、版本及原生打包配置
+│   └── tests/                    # 记录编辑、图标和转盘回归测试
+├── cloudflare/
+│   ├── src/index.ts              # Workers API
+│   ├── migrations/               # D1 增量迁移
+│   ├── tests/local_smoke.py       # 仅用于一次性本地数据库的 API 验证
+│   └── wrangler.toml             # D1、R2、自定义域名绑定
+├── scripts/bootstrap_account.py  # 首个个人账号的一次性初始化
+└── .github/workflows/            # H5 构建检查，不是 APK 打包流程
 ```
 
-## 数据现状
+## 浏览器与真机调试 · Development
 
-线上 D1 中已有你的私密账号和一条「酸汤面」记录，记录没有丢。旧 Flutter APK 使用 `workers.dev` 域名，手机网络无法连这个地址时，列表就取不到数据。当前 API 使用自定义域名 `https://eat.211508.xyz`；新版客户端会显示明确的网络错误。
+浏览器开发不需要安装 Flutter、Android SDK 或模拟器。推荐 Node.js **22.19.0 或更新的 LTS 版本**；后端 Wrangler 对 Node 有最低版本要求。
 
-饮食记录的价格字段以分存储在 `food_records.price_cents`。API 已支持此字段，uni-app 新建记录页会将人民币价格转换为分后保存并显示。
+```bash
+cd uniapp
+npm ci
+npm run dev:h5
+```
 
-## 用 HBuilderX 调试
+打开终端显示的本地地址，在浏览器开发者工具中查看 Console 和 Network。客户端 API 地址在 `uniapp/src/lib/api.js`，当前为 `https://eat.211508.xyz`。本地 H5 默认连接现有线上后端，保存和删除会影响自己的真实记录。
 
-1. 安装 HBuilderX（App 开发版）和 Node.js 22 LTS。
-2. 在 HBuilderX 选择 **文件 → 导入 → 从本地目录导入**，选择仓库里的 `uniapp/` 文件夹。
-3. 第一次使用 npm CLI 时，在 `uniapp/` 目录运行 `npm install`。
-4. 在 HBuilderX 选择 **运行 → 运行到浏览器 → Chrome**，可用浏览器 DevTools 查看网络请求、console 和 Vue 页面。
-5. Android 真机连接电脑并开启 USB 调试后，选择 **运行 → 运行到手机或模拟器**。iPhone 可用 HBuilderX 连接 Mac/Xcode 真机调试。
-6. 也可在终端运行 `npm run dev:h5` 做 H5 预览；GitHub Actions 会在客户端改动后构建一个 H5 预览包。
+HBuilderX 使用步骤：
 
-建议优先用浏览器 DevTools 检查 Network 面板：登录接口是 `POST /auth/login`，饮食列表是 `GET /records?limit=200`，添加接口是 `POST /records`。手机真机可以直接用手机浏览器打开 [API 健康检查](https://eat.211508.xyz/health)。
+1. 安装 HBuilderX（App 开发版），导入仓库内的 **`uniapp/` 目录**。
+2. 首次使用先在该目录运行 `npm ci`。
+3. 浏览器预览可使用上面的 `npm run dev:h5`；也可在 HBuilderX 中选择“运行 → 运行到浏览器”，按提示安装对应运行插件。
+4. Android 真机开启 USB 调试并连接电脑，选择“运行 → 运行到手机或模拟器”。日常修改可直接调试，不用每次重新安装发行 APK。
+5. iPhone 真机运行需要按 DCloud 当前要求准备 iOS 调试环境、基座及签名，具体取决于所选运行方式。
 
-> Android APK 可在 HBuilderX 中通过发行/云打包生成。APK 安装后显示“吃了没”；开发调试可直接运行到手机，不需要每次都重新打包。发布到应用商店前还需要配置包名、证书和正式签名。
+**APK 可通过 HBuilderX 的“发行 → 原生 App 云打包”生成，不需要 GitHub Actions。** iOS 打包和安装仍需 Apple 签名/描述文件。当前 `__UNI__CHILEME` 是占位 AppID，正式云打包前需要在 DCloud 申请并替换，同时完成包名、证书、签名和桌面图标配置。
 
-## Cloudflare 后端
+For browser development, run `npm ci && npm run dev:h5` inside `uniapp/`. Use HBuilderX for device debugging and native cloud packaging. GitHub Actions builds an H5 artifact only; it is not required for APK packaging.
 
-线上资源已经创建并部署：
+## Cloudflare 后端 · Backend
+
+当前绑定：
 
 - Worker：`foodnote-api`
-- 自定义 API：`https://eat.211508.xyz`
-- D1：`foodnote-db`
-- 私有图片桶：`foodnote-private-photos`
+- API 自定义域名：[eat.211508.xyz](https://eat.211508.xyz/health)
+- D1：`foodnote-db`，保存账号、会话、记录、分类、转盘和图片元数据
+- R2：`foodnote-private-photos`，保存私密照片原文件
 
-健康检查：`GET https://eat.211508.xyz/health`，成功时返回 `{"ok":true,"app":"吃了没"}`。
-
-Worker 本地类型检查与部署：
+更新后端时，先执行增量迁移，再部署 Worker：
 
 ```bash
 cd cloudflare
-npm install
+npm ci
 npm run typecheck
+npx wrangler login
+npx wrangler d1 migrations list foodnote-db --remote
+npx wrangler d1 migrations apply foodnote-db --remote
 npx wrangler deploy
 ```
 
-Cloudflare Worker 账号创建是一次性的，`BOOTSTRAP_SECRET` 已用于初始化当前个人账号；不要把账号密码或 Secret 提交到代码或聊天中。
+已有账号无需再次初始化。`0002_category_icons.sql` 只给分类表增加可为空的 `icon_key` 字段，兼容现有记录和旧分类。自定义域名已写入 Wrangler 配置，后续部署会保留绑定。健康检查 `GET /health` 返回 `{"ok":true,"app":"吃了没"}`。
 
-## 本地数据/隐私
+首次搭建新环境时，应先创建自己的 D1/R2、修改 Wrangler 绑定和域名、应用全部迁移，再设置 `BOOTSTRAP_SECRET` 并运行账号初始化脚本。密钥使用 `wrangler secret put BOOTSTRAP_SECRET` 输入，密码通过脚本的隐藏输入填写。已有个人环境不会开放自由注册。
 
-数据库业务行按登录用户隔离。R2 Bucket 保持私有，图片通过带会话鉴权的 Worker API 读取；客户端不会获得公开 R2 链接。手机端只有 App 本地存会话 token，不保存账号密码。
+Apply D1 migrations before deploying the Worker. Existing installations need the additive `0002_category_icons.sql` migration. Bootstrap is only for an empty, newly created personal environment.
 
-## API 概览
+## 数据与隐私 · Data and privacy
 
-```text
-POST   /auth/login
-POST   /auth/logout
-GET    /health
-GET/POST/DELETE       /categories
-GET/POST/PATCH/DELETE /records
-POST   /records/:id/images
-GET/DELETE            /images/:id
-GET/POST/DELETE       /wheels
-POST                  /wheels/:id/items
-DELETE                /wheel-items/:id
+业务查询按登录用户隔离。R2 桶保持私有，图片通过带 Bearer 会话鉴权的 Worker API 读取；不会生成公开 R2 链接，也不会将 token 放入图片 URL。客户端在本机保存会话，不保存登录密码；服务器保存加盐的密码派生值。照片预览使用经过鉴权读取的数据。
+
+当前按个人使用设计：位置使用文字填写，尚未接入地图；没有公开分享、自动外卖导入、完整统计报表或自动更新功能。免费额度取决于 Cloudflare 当前计划及实际使用量，可在 Cloudflare 控制台查看 D1、R2 和 Worker 用量。
+
+All records are private and owner-scoped. Photos require authentication. Maps, public sharing, automatic delivery imports, detailed analytics, and automatic app updates are not implemented.
+
+## API
+
+除健康检查、登录和一次性初始化外，以下接口均需要 `Authorization: Bearer <session>`。
+
+| Method             | Path                          | 用途                                   |
+| ------------------ | ----------------------------- | -------------------------------------- |
+| GET                | `/health`                     | 健康检查                               |
+| POST               | `/auth/bootstrap`             | 空环境首个账号初始化，需额外初始化密钥 |
+| POST               | `/auth/login`、`/auth/logout` | 登录 / 退出                            |
+| GET、POST          | `/categories`                 | 读取 / 新增分类                        |
+| PATCH、DELETE      | `/categories/:id`             | 修改名称和图标 / 删除分类              |
+| GET、POST          | `/records`                    | 读取列表 / 新增记录                    |
+| GET、PATCH、DELETE | `/records/:id`                | 读取详情 / 部分更新 / 删除记录         |
+| POST               | `/records/:id/images`         | 上传照片                               |
+| GET、DELETE        | `/images/:id`                 | 私密读取 / 删除照片                    |
+| GET、POST          | `/wheels`                     | 读取 / 新建转盘                        |
+| DELETE             | `/wheels/:id`                 | 删除转盘                               |
+| POST               | `/wheels/:id/items`           | 新增转盘选项                           |
+| DELETE             | `/wheel-items/:id`            | 删除转盘选项                           |
+
+## 验证 · Validation
+
+```bash
+cd uniapp
+npm test
+npm run build:h5
+cd ../cloudflare
+npm run typecheck
 ```
 
-## 界面设计（0.2.0）
+自动测试覆盖编辑金额时保留原记录时间和其他字段、空价格与零元、分类图标选择、转盘权重和指针对齐。本地 API 集成验证覆盖分类图标写入/读取、记录部分更新与照片保留、字段校验及未登录访问拒绝。
 
-以奶油白、暖黄色和彩色食物插画统一界面。登录页使用本地饭碗吉祥物插画，没有连接测试入口；记录页包含搜索、分类筛选、照片缩略图、价格、评价和详情；分类页使用三列宫格；转盘按实际权重划分区域，动画停止后指针对准抽中的结果。底部提供记录、分类、新增、转盘、我的五个入口，新增页保留价格、日期、备注及照片上传。
+本地 API 测试只使用一次性数据库：先用 `wrangler d1 migrations apply foodnote-db --local --persist-to <一次性目录>` 建表，再用相同 `--persist-to` 启动 `wrangler dev --local --port 8799 --var BOOTSTRAP_SECRET:local-disposable-test`，然后运行 `python3 tests/local_smoke.py`。脚本地址固定为 localhost，每次需使用全新的本地数据库。
 
-图标与插画均为项目内的本地 SVG，位于 `uniapp/src/static/icons/` 和 `uniapp/src/static/food/`，不依赖外部图标字体或不同系统的 emoji。浏览器和真机使用同一套资源。私密图片通过鉴权请求读取为内存缩略图，不对外公开 R2 桶。
+本版完成 H5 生产构建及 320px / 390px 手机宽度检查，验证了记录编辑保存、图片直达预览、详情布局、分类固定按钮和图标保存。**Android/iOS 原生真机仍需在 HBuilderX 中验收。**
 
-验证范围：H5 生产构建、320px/390px 手机宽度、搜索与分类筛选、保存后价格显示、转盘旋转结果及 1,000 次指针对齐检查。运行 `npm test` 可检查转盘边界与权重。Android/iOS 真机仍需在 HBuilderX 中运行验收。
+Unit tests, a disposable local Worker integration test, and H5 responsive checks are included. Native Android/iOS device validation remains necessary.

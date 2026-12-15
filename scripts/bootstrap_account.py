@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Initialize the first private Foodnote account through the Worker bootstrap endpoint."""
+"""Initialize the first private 吃了没 account through the Worker bootstrap endpoint."""
 
 import getpass
 import json

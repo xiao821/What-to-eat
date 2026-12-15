@@ -1,99 +1,119 @@
 <template>
-  <view class="screen with-nav wheel-screen">
-    <view class="page-header"
-      ><button class="icon-btn" aria-label="返回记录" @click="home">
-        <AppIcon name="back" /></button
-      ><text class="header-title">今天吃什么</text
-      ><button
+  <view class="screen with-nav fixed-screen wheel-screen">
+    <view class="page-header">
+      <button class="icon-btn" aria-label="返回记录" @click="home">
+        <AppIcon name="back" />
+      </button>
+      <text class="header-title">今天吃什么</text>
+      <button
         class="icon-btn"
         aria-label="管理转盘"
         @click="showManager = true"
       >
-        <AppIcon name="settings" /></button
-    ></view>
-    <view class="wheel-heading"
-      ><text class="sunburst">☀</text><text>想吃什么</text
-      ><text class="sunburst right">☀</text></view
-    >
-    <text class="wheel-hint">把纠结交给转盘，把快乐留给吃饭</text>
-    <view v-if="error" class="error-box" @click="load"
-      >{{ error }} · 点击重试</view
-    >
-    <view class="wheel-frame">
-      <view class="wheel-pointer"><view></view></view>
-      <view class="wheel-ring"
-        ><view
-          class="wheel-disc"
-          :style="{
-            transform: 'rotate(' + rotation + 'deg)',
-            transition: spinning
-              ? 'transform 3.8s cubic-bezier(.15,.7,.12,1)'
-              : 'none',
-          }"
-          ><image
-            class="wheel-background"
-            :src="wheelBackground(segments)" /><view
-            v-for="(s, i) in segments"
-            :key="s.id || i"
-            class="segment-icon"
-            :style="segmentPosition(s)"
-            ><image :src="foodSrc(s.name)" mode="aspectFit" /></view></view
-      ></view>
-      <button
-        class="wheel-center"
-        :disabled="spinning || loading"
-        aria-label="开始转盘"
-        @click="spin"
-      >
-        <text>★</text>
+        <AppIcon name="settings" />
       </button>
     </view>
-    <view class="result-card"
-      ><template v-if="chosen"
-        ><image :src="foodSrc(chosen.name)" mode="aspectFit" /><view
-          ><text class="result-caption">就决定是你啦</text
-          ><text class="result-name"
-            >{{ chosen.name }}<text class="result-spark">✦</text></text
-          ></view
-        ></template
-      ><template v-else
-        ><image src="/static/food/hotpot.svg" /><view
-          ><text class="result-caption">今天的好味道</text
-          ><text class="result-name">{{
-            items.length ? "转一下，马上揭晓" : "添加你想吃的"
-          }}</text></view
-        ></template
-      ></view
-    >
-    <button
-      class="yellow-button spin-button"
-      :disabled="spinning || loading"
-      @click="items.length ? spin() : (showManager = true)"
-    >
-      {{
-        loading
-          ? "正在准备…"
-          : spinning
-            ? "好运转动中…"
-            : chosen
-              ? "再来一次"
-              : items.length
-                ? "开始转盘"
-                : "添加转盘选项"
-      }}
-    </button>
-    <button class="manage-link" @click="showManager = true">
-      自定义转盘 · {{ items.length }} 个选项
-    </button>
+    <scroll-view scroll-y class="page-scroll" :show-scrollbar="false">
+      <view class="wheel-heading">
+        <text class="sunburst">☀</text>
+        <text>想吃什么</text>
+        <text class="sunburst right">☀</text>
+      </view>
+      <text class="wheel-hint">把纠结交给转盘，把快乐留给吃饭</text>
+      <view v-if="error" class="error-box" @click="load">
+        {{ error }} · 点击重试
+      </view>
+      <view class="wheel-frame">
+        <image
+          class="wheel-pointer"
+          src="/static/icons/wheel-pointer.svg"
+          mode="aspectFit"
+        />
+        <view class="wheel-ring">
+          <view
+            class="wheel-disc"
+            :style="{
+              transform: 'rotate(' + rotation + 'deg)',
+              transition: spinning
+                ? 'transform 3.8s cubic-bezier(.15,.7,.12,1)'
+                : 'none',
+            }"
+          >
+            <image class="wheel-background" :src="wheelBackground(segments)" />
+            <view
+              v-for="(s, i) in segments"
+              :key="s.id || i"
+              class="segment-icon"
+              :style="segmentPosition(s)"
+            >
+              <image :src="foodSrc(s.name)" mode="aspectFit" />
+            </view>
+          </view>
+        </view>
+        <button
+          class="wheel-center"
+          :disabled="spinning || loading"
+          aria-label="开始转盘"
+          @click="spin"
+        >
+          <text>★</text>
+        </button>
+      </view>
+      <view class="result-card">
+        <template v-if="chosen">
+          <image :src="foodSrc(chosen.name)" mode="aspectFit" />
+          <view>
+            <text class="result-caption">就决定是你啦</text>
+            <text class="result-name">
+              {{ chosen.name }}
+              <text class="result-spark">✦</text>
+            </text>
+          </view>
+        </template>
+        <template v-else>
+          <image src="/static/food/hotpot.svg" />
+          <view>
+            <text class="result-caption">今天的好味道</text>
+            <text class="result-name">
+              {{ items.length ? "转一下，马上揭晓" : "添加你想吃的" }}
+            </text>
+          </view>
+        </template>
+      </view>
+    </scroll-view>
+    <view class="wheel-actions">
+      <button
+        class="yellow-button spin-button"
+        :disabled="spinning || loading"
+        @click="items.length ? spin() : (showManager = true)"
+      >
+        {{
+          loading
+            ? "正在准备…"
+            : spinning
+              ? "好运转动中…"
+              : chosen
+                ? "再来一次"
+                : items.length
+                  ? "开始转盘"
+                  : "添加转盘选项"
+        }}
+      </button>
+      <button class="manage-link" @click="showManager = true">
+        自定义转盘 · {{ items.length }} 个选项
+      </button>
+    </view>
     <BottomNav active="wheel" />
-    <view v-if="showManager" class="sheet-shade" @click.self="closeManager"
-      ><view class="sheet"
-        ><view class="sheet-heading"
-          ><text>我的转盘</text
-          ><button class="icon-btn" aria-label="关闭" @click="closeManager">
-            <AppIcon name="close" /></button></view
-        ><view class="wheel-picker"
-          ><picker
+    <view v-if="showManager" class="sheet-shade" @click.self="closeManager">
+      <view class="sheet manager-sheet">
+        <view class="sheet-heading">
+          <text>我的转盘</text>
+          <button class="icon-btn" aria-label="关闭" @click="closeManager">
+            <AppIcon name="close" />
+          </button>
+        </view>
+        <view class="wheel-picker">
+          <picker
             :range="wheels.map((w) => w.name)"
             :value="
               Math.max(
@@ -102,53 +122,72 @@
               )
             "
             @change="changeWheel"
-            ><view>{{ wheel?.name || "想吃什么" }} <text>⌄</text></view></picker
-          ><button @click="showNewWheel = !showNewWheel">新建转盘</button></view
-        ><view v-if="showNewWheel" class="add-item-row"
-          ><input
+          >
+            <view>
+              {{ wheel?.name || "想吃什么" }}
+              <text>⌄</text>
+            </view>
+          </picker>
+          <button @click="showNewWheel = !showNewWheel">新建转盘</button>
+        </view>
+        <view v-if="showNewWheel" class="add-item-row">
+          <input
             v-model="wheelName"
             class="soft-input"
             placeholder="转盘名称"
             maxlength="60"
-          /><button
+          />
+          <button
             class="yellow-button"
             :disabled="saving || !wheelName.trim() || spinning"
             @click="createWheel"
           >
             新建
-          </button></view
-        ><view class="add-item-row"
-          ><input
+          </button>
+        </view>
+        <view class="add-item-row">
+          <input
             v-model="itemName"
             class="soft-input"
             placeholder="比如：火锅、奶茶、寿司"
             maxlength="80"
             @confirm="addItem"
-          /><button
+          />
+          <button
             class="yellow-button"
             :disabled="saving || !itemName.trim() || spinning"
             @click="addItem"
           >
             添加
-          </button></view
-        ><view v-if="!items.length" class="empty-state manager-empty"
-          >添加几个选项，开始今天的选择吧。</view
-        ><view v-for="item in items" :key="item.id" class="wheel-item-row"
-          ><image :src="foodSrc(item.name)" /><text>{{ item.name }}</text
-          ><text v-if="item.weight > 1" class="muted"
-            >权重 {{ item.weight }}</text
-          ><button
-            class="icon-btn"
-            :disabled="spinning || saving"
-            aria-label="删除选项"
-            @click="removeItem(item)"
-          >
-            <AppIcon name="close" :size="16" /></button></view
-        ><text class="manager-note">{{
-          spinning ? "转盘停止后即可修改选项" : "每个选项都值得一次美味的机会"
-        }}</text></view
-      ></view
-    >
+          </button>
+        </view>
+        <scroll-view scroll-y class="page-scroll" :show-scrollbar="false">
+          <view v-if="!items.length" class="empty-state manager-empty">
+            添加几个选项，开始今天的选择吧。
+          </view>
+          <view v-for="item in items" :key="item.id" class="wheel-item-row">
+            <image :src="foodSrc(item.name)" />
+            <text>{{ item.name }}</text>
+            <text v-if="item.weight > 1" class="muted">
+              权重 {{ item.weight }}
+            </text>
+            <button
+              class="icon-btn"
+              :disabled="spinning || saving"
+              aria-label="删除选项"
+              @click="removeItem(item)"
+            >
+              <AppIcon name="close" :size="16" />
+            </button>
+          </view>
+        </scroll-view>
+        <text class="manager-note">
+          {{
+            spinning ? "转盘停止后即可修改选项" : "每个选项都值得一次美味的机会"
+          }}
+        </text>
+      </view>
+    </view>
   </view>
 </template>
 <script>
@@ -396,25 +435,13 @@ export default {
 }
 .wheel-pointer {
   position: absolute;
-  top: -13px;
+  top: -16px;
   left: 50%;
   z-index: 3;
-  width: 20px;
-  height: 29px;
-  background: #f0b845;
-  border: 2px solid #fce6aa;
-  border-radius: 55% 55% 55% 0;
-  transform: translateX(-50%) rotate(-45deg);
-  box-shadow: -2px 2px 2px #cc913344;
-}
-.wheel-pointer view {
-  width: 6px;
-  height: 6px;
-  background: #fff5cf;
-  border-radius: 50%;
-  position: absolute;
-  left: 5px;
-  top: 5px;
+  width: 30px;
+  height: 40px;
+  transform: translateX(-50%);
+  pointer-events: none;
 }
 .wheel-center {
   position: absolute;
@@ -548,8 +575,18 @@ export default {
 .manager-empty {
   padding: 20px 0;
 }
-</style>
-<style scoped>
+.manager-sheet {
+  display: flex;
+  flex-direction: column;
+  height: 80vh;
+  overflow: hidden;
+}
+.manager-sheet > .sheet-heading,
+.manager-sheet > .wheel-picker,
+.manager-sheet > .add-item-row,
+.manager-sheet > .manager-note {
+  flex-shrink: 0;
+}
 @media (max-width: 360px) {
   .result-name {
     font-size: 16px;
@@ -563,5 +600,21 @@ export default {
   .wheel-hint {
     font-size: 9px;
   }
+}
+.wheel-actions {
+  flex-shrink: 0;
+  padding: 14px 0 5px;
+  border-top: 1px solid #f0e5cc;
+  background: #fff9e9;
+}
+.wheel-actions .manage-link {
+  margin: 5px 0 0;
+  line-height: 26px;
+}
+.wheel-screen .result-card {
+  margin-bottom: 20px;
+}
+.wheel-screen .wheel-frame {
+  width: min(100%, 345px);
 }
 </style>

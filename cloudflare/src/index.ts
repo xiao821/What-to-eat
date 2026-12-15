@@ -5,6 +5,9 @@ interface Env {
   APP_NAME: string;
 }
 
+const iconKeys = new Set(['rice','hotpot','bbq','noodles','drink','snack','breakfast','night','western','sushi','dessert','other','burger','pizza']);
+const validIcon = (value: unknown): value is string => typeof value === 'string' && iconKeys.has(value);
+
 type AuthUser = { id: string; email: string };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status,
@@ -43,7 +46,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
   const path = url.pathname.replace(/\/$/, '') || '/';
   const method = request.method.toUpperCase();
   if (method === 'OPTIONS') return new Response(null, { status: 204 });
-  if (method === 'GET' && path === '/health') return json({ ok: true, app: env.APP_NAME || 'Foodnote' });
+  if (method === 'GET' && path === '/health') return json({ ok: true, app: env.APP_NAME || '吃了没' });
 
   if (method === 'POST' && path === '/auth/bootstrap') {
     if (!env.BOOTSTRAP_SECRET || request.headers.get('x-bootstrap-secret') !== env.BOOTSTRAP_SECRET) return fail('Invalid bootstrap secret', 401);
@@ -79,19 +82,34 @@ async function handle(request: Request, env: Env): Promise<Response> {
     return json({ ok: true });
   }
   if (method === 'GET' && path === '/categories') {
-    const result = await env.DB.prepare('SELECT id,name,sort_order FROM categories WHERE user_id=? ORDER BY sort_order,name').bind(user.id).all();
+    const result = await env.DB.prepare('SELECT id,name,icon_key,sort_order FROM categories WHERE user_id=? ORDER BY sort_order,name').bind(user.id).all();
     return json(result.results);
   }
   if (method === 'POST' && path === '/categories') {
-    const body = await request.json<{name?:string}>().catch(() => null);
+    const body = await request.json<{name?:string;icon_key?:string}>().catch(() => null);
     const name = body?.name?.trim();
     if (!name || name.length > 40) return fail('Category name must be 1–40 characters');
+    if (body?.icon_key !== undefined && !validIcon(body.icon_key)) return fail('请选择有效的分类图标');
+    const icon = body?.icon_key ?? null;
     const categoryId = id();
-    try { await env.DB.prepare('INSERT INTO categories(id,user_id,name) VALUES(?,?,?)').bind(categoryId,user.id,name).run(); }
+    try { await env.DB.prepare('INSERT INTO categories(id,user_id,name,icon_key) VALUES(?,?,?,?)').bind(categoryId,user.id,name,icon).run(); }
     catch { return fail('Category already exists',409); }
-    return json({ id: categoryId, name },201);
+    return json({ id: categoryId, name, icon_key: icon },201);
   }
   const categoryMatch = path.match(/^\/categories\/([\w-]+)$/);
+  if (method === 'PATCH' && categoryMatch) {
+    const existing = await env.DB.prepare('SELECT id,name,icon_key FROM categories WHERE id=? AND user_id=?').bind(categoryMatch[1],user.id).first<{id:string;name:string;icon_key:string|null}>();
+    if (!existing) return fail('分类不存在',404);
+    const body = await request.json<{name?:string;icon_key?:string}>().catch(()=>null);
+    if (!body) return fail('分类信息格式不正确');
+    const name = body.name === undefined ? existing.name : typeof body.name === 'string' ? body.name.trim() : '';
+    if (!name || name.length > 40) return fail('分类名称需为 1–40 个字符');
+    if (body.icon_key !== undefined && !validIcon(body.icon_key)) return fail('请选择有效的分类图标');
+    const icon = body.icon_key ?? existing.icon_key;
+    try { await env.DB.prepare('UPDATE categories SET name=?,icon_key=? WHERE id=? AND user_id=?').bind(name,icon,existing.id,user.id).run(); }
+    catch { return fail('分类名称已存在',409); }
+    return json({id:existing.id,name,icon_key:icon});
+  }
   if (method === 'DELETE' && categoryMatch) {
     await env.DB.prepare('DELETE FROM categories WHERE id=? AND user_id=?').bind(categoryMatch[1],user.id).run();
     return json({ok:true});
@@ -99,13 +117,13 @@ async function handle(request: Request, env: Env): Promise<Response> {
 
   if (method === 'GET' && path === '/records') {
     const limit = Math.min(Math.max(Number(url.searchParams.get('limit') || 100),1),200);
-    const result = await env.DB.prepare(`SELECT r.*, c.name AS category_name FROM food_records r LEFT JOIN categories c ON c.id=r.category_id
+    const result = await env.DB.prepare(`SELECT r.*, c.name AS category_name, c.icon_key AS category_icon_key FROM food_records r LEFT JOIN categories c ON c.id=r.category_id
       WHERE r.user_id=? ORDER BY r.eaten_at DESC LIMIT ?`).bind(user.id,limit).all();
     const records = result.results as Array<Record<string, unknown>>;
     if (!records.length) return json([]);
-    const placeholders = records.map(() => '?').join(',');
-    const images = await env.DB.prepare(`SELECT id,record_id,content_type,byte_size FROM food_images WHERE user_id=? AND record_id IN (${placeholders})`)
-      .bind(user.id,...records.map(r=>r.id)).all<{id:string;record_id:string;content_type:string;byte_size:number}>();
+    // Subquery avoids D1's bound-parameter limit for a 200-record list.
+    const images = await env.DB.prepare(`SELECT id,record_id,content_type,byte_size FROM food_images WHERE user_id=? AND record_id IN (SELECT id FROM food_records WHERE user_id=? ORDER BY eaten_at DESC LIMIT ?)`)
+      .bind(user.id,user.id,limit).all<{id:string;record_id:string;content_type:string;byte_size:number}>();
     return json(records.map(r=>({...r,images:images.results.filter(i=>i.record_id===r.id)})));
   }
   if (method === 'POST' && path === '/records') {
@@ -123,15 +141,29 @@ async function handle(request: Request, env: Env): Promise<Response> {
     return json({id:recordId},201);
   }
   const recordMatch = path.match(/^\/records\/([\w-]+)$/);
+  if (recordMatch && method === 'GET') {
+    const record = await env.DB.prepare(`SELECT r.*,c.name AS category_name,c.icon_key AS category_icon_key FROM food_records r LEFT JOIN categories c ON c.id=r.category_id WHERE r.id=? AND r.user_id=?`).bind(recordMatch[1],user.id).first<Record<string,unknown>>();
+    if (!record) return fail('记录不存在',404);
+    const images = await env.DB.prepare('SELECT id,record_id,content_type,byte_size FROM food_images WHERE record_id=? AND user_id=? ORDER BY created_at').bind(recordMatch[1],user.id).all();
+    return json({...record,images:images.results});
+  }
   if (recordMatch && method === 'PATCH') {
+    const existing = await env.DB.prepare('SELECT * FROM food_records WHERE id=? AND user_id=?').bind(recordMatch[1],user.id).first<Record<string,unknown>>();
+    if (!existing) return fail('记录不存在',404);
     const body = await request.json<Record<string,unknown>>().catch(() => null);
-    const existing = await env.DB.prepare('SELECT id FROM food_records WHERE id=? AND user_id=?').bind(recordMatch[1],user.id).first();
-    if (!existing || !body) return fail('Record not found',404);
-    const dish = typeof body.dish_name==='string' ? body.dish_name.trim() : '';
-    if (dish.length > 120 || (body.rating !== undefined && !['good','ok','bad'].includes(String(body.rating)))) return fail('Invalid record fields');
+    if (!body || Array.isArray(body)) return fail('记录格式不正确');
+    // Merge omitted fields so changing only the price never erases other data.
+    const next = {...existing,...body};
+    const dish = typeof next.dish_name === 'string' ? next.dish_name.trim() : '';
+    if (!dish || dish.length > 120) return fail('菜名需为 1–120 个字符');
+    if (!['good','ok','bad'].includes(String(next.rating))) return fail('评价无效');
+    if (next.price_cents !== null && (!Number.isSafeInteger(next.price_cents) || Number(next.price_cents)<0 || Number(next.price_cents)>99_999_900)) return fail('价格格式不正确');
+    if (typeof next.eaten_at !== 'string' || !Number.isFinite(Date.parse(next.eaten_at))) return fail('用餐日期无效');
+    if (next.category_id !== null && typeof next.category_id !== 'string') return fail('分类无效',422);
+    if (next.category_id && !await env.DB.prepare('SELECT id FROM categories WHERE id=? AND user_id=?').bind(next.category_id,user.id).first()) return fail('分类不存在',422);
     await env.DB.prepare(`UPDATE food_records SET category_id=?,shop_name=?,dish_name=?,rating=?,price_cents=?,location_text=?,notes=?,eaten_at=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND user_id=?`)
-      .bind(typeof body.category_id==='string'?body.category_id:null,String(body.shop_name||'').slice(0,120),dish||'',String(body.rating||'ok'),Number.isInteger(body.price_cents)?body.price_cents as number:null,String(body.location_text||'').slice(0,200),String(body.notes||'').slice(0,2000),String(body.eaten_at||new Date().toISOString()),recordMatch[1],user.id).run();
-    return json({ok:true});
+      .bind(next.category_id,String(next.shop_name||'').slice(0,120),dish,next.rating,next.price_cents,String(next.location_text||'').slice(0,200),String(next.notes||'').slice(0,2000),next.eaten_at,recordMatch[1],user.id).run();
+    return json({id:recordMatch[1],ok:true});
   }
   if (recordMatch && method === 'DELETE') {
     const rows = await env.DB.prepare('SELECT object_key FROM food_images WHERE record_id=? AND user_id=?').bind(recordMatch[1],user.id).all<{object_key:string}>();

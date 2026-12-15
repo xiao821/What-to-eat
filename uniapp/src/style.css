@@ -176,3 +176,43 @@ button::after {
 .header-spacer {
   width: 36px;
 }
+
+/* Each app page owns one scrollable body; header/actions never scroll away. */
+.fixed-screen {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+.fixed-screen.with-nav {
+  padding-bottom: calc(76px + env(safe-area-inset-bottom));
+}
+.fixed-screen .page-header {
+  flex-shrink: 0;
+}
+.page-scroll {
+  flex: 1;
+  min-height: 0;
+  height: 0;
+  width: 100%;
+}
+.fixed-actions {
+  flex-shrink: 0;
+  padding: 16px 0 calc(18px + env(safe-area-inset-bottom));
+  background: #fffdf6;
+  border-top: 1px solid #f0e8d8;
+}
+.sheet-shade {
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 480px;
+}
+@media (min-width: 481px) {
+  .sheet-shade {
+    box-shadow: 0 0 0 100vmax #30291c20;
+  }
+}

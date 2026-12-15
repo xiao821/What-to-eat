@@ -1,8 +1,5 @@
 .DS_Store
 .env
-.dart_tool/
-.packages
-.pub-cache/
 build/
 node_modules/
 .wrangler/
@@ -10,3 +7,4 @@ node_modules/
 **/dist/
 **/unpackage/
 uniapp/.hbuilderx/
+__pycache__/

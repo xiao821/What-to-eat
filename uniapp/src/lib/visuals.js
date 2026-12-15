@@ -12,7 +12,14 @@ export const foodTypes = [
   { key: "dessert", name: "甜品", color: "#fbe1df" },
   { key: "other", name: "其他", color: "#e8e4db" },
 ];
-export function foodVisual(name = "") {
+export const iconOptions = [
+  ...foodTypes,
+  { key: "burger", name: "汉堡", color: "#ffe6bd" },
+  { key: "pizza", name: "披萨", color: "#d9ebd8" },
+];
+export function foodVisual(name = "", iconKey = null) {
+  const chosen = iconOptions.find((item) => item.key === iconKey);
+  if (chosen) return chosen;
   const rules = [
     ["火锅|麻辣烫", "hotpot"],
     ["烤肉|烧烤|烤串", "bbq"],
@@ -31,6 +38,6 @@ export function foodVisual(name = "") {
   const match = rules.find(([pattern]) => new RegExp(pattern).test(name));
   return foodTypes.find((item) => item.key === (match?.[1] || "other"));
 }
-export function foodSrc(name) {
-  return `/static/food/${foodVisual(name).key}.svg`;
+export function foodSrc(name, iconKey = null) {
+  return `/static/food/${foodVisual(name, iconKey).key}.svg`;
 }

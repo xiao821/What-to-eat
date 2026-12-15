@@ -9,8 +9,7 @@
     {
       "path": "pages/records/index",
       "style": {
-        "navigationStyle": "custom",
-        "enablePullDownRefresh": true
+        "navigationStyle": "custom"
       }
     },
     {

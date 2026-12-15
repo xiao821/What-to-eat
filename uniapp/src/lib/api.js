@@ -36,7 +36,9 @@ export function request(
         const body = response.data || {};
         if (response.statusCode === 401) {
           clearToken();
-          reject(new Error(auth ? "登录已失效，请重新登录。" : "邮箱或密码不正确。"));
+          reject(
+            new Error(auth ? "登录已失效，请重新登录。" : "邮箱或密码不正确。"),
+          );
           return;
         }
         const message = body.error || `请求失败（HTTP ${response.statusCode}）`;
@@ -86,7 +88,7 @@ export function uploadImage(recordId, filePath) {
   });
 }
 
-export function imageUrl(id) {
+function imageUrl(id) {
   return `${API_BASE}/images/${id}`;
 }
 

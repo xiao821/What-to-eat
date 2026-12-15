@@ -1,185 +1,201 @@
 <template>
-  <view class="screen with-nav records-screen">
-    <view class="page-header"
-      ><text class="little-brand">饭<text>食光小记</text></text
-      ><text class="header-title">吃了没</text
-      ><button class="icon-btn" aria-label="设置" @click="profile">
-        <AppIcon name="settings" :size="21" /></button
-    ></view>
-    <view class="search-box"
-      ><AppIcon name="search" :size="17" /><input
+  <view class="screen with-nav fixed-screen records-screen">
+    <view class="page-header">
+      <text class="little-brand">
+        饭
+        <text>食光小记</text>
+      </text>
+      <text class="header-title">吃了没</text>
+      <button class="icon-btn" aria-label="设置" @click="profile">
+        <AppIcon name="settings" :size="21" />
+      </button>
+    </view>
+    <view class="search-box">
+      <AppIcon name="search" :size="17" />
+      <input
         v-model="search"
         placeholder="搜索记录…"
         placeholder-style="color:#b5ada0"
-        class="search-input" /><button
+        class="search-input"
+      />
+      <button
         v-if="search"
         class="icon-btn clear-search"
         aria-label="清空搜索"
         @click="search = ''"
       >
-        <AppIcon name="close" :size="14" /></button
-    ></view>
-    <scroll-view scroll-x class="filter-scroll" :show-scrollbar="false"
-      ><view class="filter-row"
-        ><view
+        <AppIcon name="close" :size="14" />
+      </button>
+    </view>
+    <scroll-view scroll-x class="filter-scroll" :show-scrollbar="false">
+      <view class="filter-row">
+        <view
           :class="['filter-pill', { active: !filter }]"
           @click="filter = ''"
-          >全部</view
-        ><view
+        >
+          全部
+        </view>
+        <view
           v-for="cat in categories"
           :key="cat.id"
           :class="['filter-pill', { active: filter === cat.id }]"
           @click="filter = cat.id"
-          >{{ cat.name }}</view
-        ></view
-      ></scroll-view
-    >
-    <view class="list-caption"
-      ><text>{{ search ? "搜索结果" : "每一顿，都有好味道" }}</text
-      ><text>{{ visibleRecords.length }} 条记录</text></view
-    >
-    <view v-if="loading" class="empty-state">正在翻开你的饮食小记…</view>
-    <view v-else-if="error" class="error-box" @click="loadRecords"
-      >{{ error }} · 点击重试</view
-    >
-    <view v-else-if="!visibleRecords.length" class="empty-state"
-      ><image src="/static/food/rice.svg" /><text>{{
-        records.length
-          ? "没有找到对应记录，换个关键词试试。"
-          : "还没记下今天的味道，来记第一笔吧。"
-      }}</text
-      ><button
-        v-if="!records.length"
-        class="yellow-button empty-add"
-        @click="addRecord"
-      >
-        记一笔
-      </button></view
-    >
-    <view v-else class="record-list">
-      <view
-        v-for="record in visibleRecords"
-        :key="record.id"
-        class="record-row"
-        @click="openRecord(record)"
-      >
-        <view
-          class="record-cover"
-          :style="{
-            background: foodVisual(record.category_name || record.dish_name)
-              .color,
-          }"
-          ><image
-            v-if="thumbnails[record.id]"
-            :src="thumbnails[record.id]"
-            mode="aspectFill"
-            class="food-photo"
-          /><image
-            v-else
-            :src="foodSrc(record.category_name || record.dish_name)"
-            mode="aspectFit"
-            class="food-placeholder"
-          /><view v-if="record.images?.length" class="photo-dot"
-            ><AppIcon name="camera" :size="11" /><text>{{
-              record.images.length
-            }}</text></view
-          ></view
         >
-        <view class="record-content"
-          ><view class="record-title-row"
-            ><text class="record-name">{{ record.dish_name }}</text
-            ><button
-              class="icon-btn row-more"
-              aria-label="记录操作"
-              @click.stop="recordMenu(record)"
-            >
-              <AppIcon name="more" :size="18" /></button></view
-          ><text class="record-shop">{{
-            record.shop_name || "好好吃饭的一天"
-          }}</text
-          ><view class="rating-row"
-            ><view :class="['rating-face', record.rating]">{{
-              record.rating === "good"
-                ? "◡"
-                : record.rating === "bad"
-                  ? "⌢"
-                  : "−"
-            }}</view
-            ><text :class="['rating-label', record.rating]">{{
-              ratingLabel(record.rating)
-            }}</text></view
-          ><view class="record-location"
-            ><AppIcon name="pin" :size="10" /><text>{{
-              record.location_text || record.category_name || "位置未填写"
-            }}</text></view
-          ><view class="record-meta"
-            ><text>{{ formatDate(record.eaten_at) }}</text
-            ><text class="record-price">{{
-              record.price_cents != null
-                ? "¥" +
-                  (record.price_cents / 100).toFixed(2).replace(/\.00$/, "")
-                : "未记价格"
-            }}</text></view
-          ></view
-        >
+          {{ cat.name }}
+        </view>
       </view>
+    </scroll-view>
+    <view class="list-caption">
+      <text>{{ search ? "搜索结果" : "每一顿，都有好味道" }}</text>
+      <text>{{ visibleRecords.length }} 条记录</text>
     </view>
-    <view v-if="records.length && !loading" class="list-end"
-      ><view></view><text>好好吃饭，慢慢记录</text><view></view
-    ></view>
-    <BottomNav active="records" />
-    <view v-if="selected" class="sheet-shade" @click.self="selected = null"
-      ><view class="sheet"
-        ><view class="sheet-heading"
-          ><text>{{ selected.dish_name }}</text
-          ><button
-            class="icon-btn"
-            aria-label="关闭详情"
-            @click="selected = null"
-          >
-            <AppIcon name="close" /></button></view
-        ><view class="detail-sub"
-          ><text>{{ selected.shop_name || "店铺未填写" }}</text
-          ><text>{{
-            selected.price_cents != null
-              ? "¥" + (selected.price_cents / 100).toFixed(2)
-              : ""
-          }}</text></view
-        ><view class="detail-labels"
-          ><text>{{ ratingLabel(selected.rating) }}</text
-          ><text v-if="selected.category_name">{{
-            selected.category_name
-          }}</text
-          ><text>{{ formatDate(selected.eaten_at) }}</text></view
-        ><text v-if="selected.location_text" class="detail-note">{{
-          selected.location_text
-        }}</text
-        ><text v-if="selected.notes" class="detail-note">{{
-          selected.notes
-        }}</text
-        ><view class="detail-images"
-          ><image
-            v-for="(src, index) in detailImages"
-            :key="index"
-            :src="src"
-            mode="aspectFill"
-            @click="preview(index)" /></view
-        ><text v-if="loadingPhotos" class="muted">正在加载照片…</text
-        ><button class="outline-button" @click="selected = null">
-          收好这份回忆
-        </button></view
-      ></view
+    <scroll-view
+      scroll-y
+      class="page-scroll"
+      :show-scrollbar="false"
+      refresher-enabled
+      :refresher-triggered="refreshing"
+      @refresherrefresh="refresh"
     >
+      <view v-if="loading" class="empty-state">正在翻开你的饮食小记…</view>
+      <view v-else-if="error" class="error-box" @click="loadRecords">
+        {{ error }} · 点击重试
+      </view>
+      <view v-else-if="!visibleRecords.length" class="empty-state">
+        <image src="/static/food/rice.svg" />
+        <text>
+          {{
+            records.length
+              ? "没有找到对应记录，换个关键词试试。"
+              : "还没记下今天的味道，来记第一笔吧。"
+          }}
+        </text>
+        <button
+          v-if="!records.length"
+          class="yellow-button empty-add"
+          @click="addRecord"
+        >
+          记一笔
+        </button>
+      </view>
+      <view v-else class="record-list">
+        <view
+          v-for="record in visibleRecords"
+          :key="record.id"
+          class="record-row"
+          @click="openRecord(record)"
+        >
+          <view
+            class="record-cover"
+            @click.stop="previewRecord(record)"
+            :style="{
+              background: foodVisual(
+                record.category_name || record.dish_name,
+                record.category_icon_key,
+              ).color,
+            }"
+          >
+            <image
+              v-if="thumbnails[record.id]"
+              :src="thumbnails[record.id]"
+              mode="aspectFill"
+              class="food-photo"
+            />
+            <image
+              v-else
+              :src="
+                foodSrc(
+                  record.category_name || record.dish_name,
+                  record.category_icon_key,
+                )
+              "
+              mode="aspectFit"
+              class="food-placeholder"
+            />
+            <view v-if="record.images?.length" class="photo-dot">
+              <AppIcon name="camera" :size="11" />
+              <text>{{ record.images.length }}</text>
+            </view>
+          </view>
+          <view class="record-content">
+            <view class="record-title-row">
+              <text class="record-name">{{ record.dish_name }}</text>
+              <button
+                class="icon-btn row-more"
+                aria-label="记录操作"
+                @click.stop="recordMenu(record)"
+              >
+                <AppIcon name="more" :size="18" />
+              </button>
+            </view>
+            <text class="record-shop">
+              {{ record.shop_name || "好好吃饭的一天" }}
+            </text>
+            <view class="rating-row">
+              <view :class="['rating-face', record.rating]">
+                {{
+                  record.rating === "good"
+                    ? "◡"
+                    : record.rating === "bad"
+                      ? "⌢"
+                      : "−"
+                }}
+              </view>
+              <text :class="['rating-label', record.rating]">
+                {{ ratingLabel(record.rating) }}
+              </text>
+            </view>
+            <view class="record-location">
+              <AppIcon name="pin" :size="10" />
+              <text>
+                {{
+                  record.location_text || record.category_name || "位置未填写"
+                }}
+              </text>
+            </view>
+            <view class="record-meta">
+              <text>{{ formatDate(record.eaten_at) }}</text>
+              <text class="record-price">
+                {{
+                  record.price_cents != null
+                    ? "¥" +
+                      (record.price_cents / 100).toFixed(2).replace(/\.00$/, "")
+                    : "未记价格"
+                }}
+              </text>
+            </view>
+          </view>
+        </view>
+      </view>
+      <view v-if="records.length && !loading" class="list-end">
+        <view></view>
+        <text>好好吃饭，慢慢记录</text>
+        <view></view>
+      </view>
+    </scroll-view>
+    <BottomNav active="records" />
+    <RecordDetail
+      v-if="selected"
+      :record="selected"
+      :images="detailImages"
+      :loading-photos="loadingPhotos"
+      :photo-error="photoError"
+      @close="selected = null"
+      @preview="preview"
+      @edit="editRecord"
+      @retry="openRecord(selected)"
+    />
   </view>
 </template>
 <script>
 import AppIcon from "../../components/AppIcon.vue";
 import BottomNav from "../../components/BottomNav.vue";
+import RecordDetail from "../../components/RecordDetail.vue";
 import { request, privateImage } from "../../lib/api";
 import { guardAuth, formatDate, ratingLabel, toast } from "../../lib/common";
 import { foodVisual, foodSrc } from "../../lib/visuals";
 export default {
-  components: { AppIcon, BottomNav },
+  components: { AppIcon, BottomNav, RecordDetail },
   data() {
     return {
       records: [],
@@ -192,6 +208,8 @@ export default {
       selected: null,
       detailImages: [],
       loadingPhotos: false,
+      photoError: "",
+      refreshing: false,
     };
   },
   computed: {
@@ -217,14 +235,19 @@ export default {
       this.loadRecords();
     }
   },
-  onPullDownRefresh() {
-    this.loadRecords().finally(() => uni.stopPullDownRefresh());
-  },
   methods: {
     formatDate,
     ratingLabel,
     foodVisual,
     foodSrc,
+    async refresh() {
+      this.refreshing = true;
+      try {
+        await this.loadRecords();
+      } finally {
+        this.refreshing = false;
+      }
+    },
     async loadRecords() {
       if (this.fetching) return;
       this.fetching = true;
@@ -235,8 +258,22 @@ export default {
           request("/records?limit=200"),
           request("/categories"),
         ]);
-        this.records = Array.isArray(rows) ? rows : [];
+        const next = Array.isArray(rows) ? rows : [];
+        const thumbnails = {};
+        for (const row of next) {
+          const old = this.records.find((r) => r.id === row.id);
+          if (
+            row.images?.[0]?.id &&
+            row.images[0].id === old?.images?.[0]?.id &&
+            this.thumbnails[row.id]
+          )
+            thumbnails[row.id] = this.thumbnails[row.id];
+        }
+        this.thumbnails = thumbnails;
+        this.records = next;
         this.categories = cats;
+        if (this.filter && !cats.some((c) => c.id === this.filter))
+          this.filter = "";
         this.loadThumbnails();
       } catch (e) {
         this.error = e.message;
@@ -259,21 +296,44 @@ export default {
     async openRecord(r) {
       this.selected = r;
       this.detailImages = [];
+      this.photoError = "";
       this.loadingPhotos = true;
       try {
-        for (const item of r.images || []) {
-          const src = await privateImage(item.id);
-          if (this.selected?.id !== r.id) return;
-          this.detailImages.push(src);
-        }
+        const images = await Promise.all(
+          (r.images || []).map((image) => privateImage(image.id)),
+        );
+        if (this.selected?.id === r.id) this.detailImages = images;
       } catch (e) {
-        toast(e.message);
+        if (this.selected?.id === r.id) this.photoError = e.message;
       } finally {
-        this.loadingPhotos = false;
+        if (this.selected?.id === r.id) this.loadingPhotos = false;
+      }
+    },
+    async previewRecord(record) {
+      if (!record.images?.length) {
+        this.openRecord(record);
+        return;
+      }
+      uni.showLoading({ title: "正在加载图片", mask: true });
+      try {
+        const images = await Promise.all(
+          record.images.map((image) => privateImage(image.id)),
+        );
+        uni.hideLoading();
+        uni.previewImage({ urls: images, current: 0 });
+      } catch (e) {
+        uni.hideLoading();
+        toast(e.message);
       }
     },
     preview(index) {
       uni.previewImage({ urls: this.detailImages, current: index });
+    },
+    editRecord(record) {
+      this.selected = null;
+      uni.navigateTo({
+        url: `/pages/record-add/index?id=${encodeURIComponent(record.id)}`,
+      });
     },
     profile() {
       uni.reLaunch({ url: "/pages/profile/index" });
@@ -283,9 +343,13 @@ export default {
     },
     recordMenu(record) {
       uni.showActionSheet({
-        itemList: ["查看详情", "删除记录"],
+        itemList: ["编辑记录", "查看详情", "删除记录"],
         success: ({ tapIndex }) => {
           if (tapIndex === 0) {
+            this.editRecord(record);
+            return;
+          }
+          if (tapIndex === 1) {
             this.openRecord(record);
             return;
           }
@@ -544,42 +608,18 @@ export default {
   max-width: 180px;
   margin: 24px auto;
 }
-.detail-sub {
-  display: flex;
-  justify-content: space-between;
-  color: #8e8068;
-  font-size: 14px;
-  margin-bottom: 18px;
+.records-screen .filter-scroll,
+.records-screen .search-box,
+.records-screen .list-caption {
+  flex-shrink: 0;
 }
-.detail-labels {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 18px;
+.records-screen .page-scroll {
+  margin-bottom: 8px;
 }
-.detail-labels text {
-  font-size: 11px;
-  padding: 5px 10px;
-  border-radius: 12px;
-  background: #f9edc9;
-  color: #8b7340;
+.record-list {
+  padding-right: 1px;
 }
-.detail-note {
-  display: block;
-  font-size: 13px;
-  line-height: 1.7;
-  margin-bottom: 14px;
-  color: #776b56;
-}
-.detail-images {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 22px;
-}
-.detail-images image {
-  width: calc(50% - 4px);
-  height: 130px;
-  border-radius: 10px;
+.record-cover {
+  cursor: zoom-in;
 }
 </style>

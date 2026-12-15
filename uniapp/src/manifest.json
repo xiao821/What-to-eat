@@ -2,8 +2,8 @@
   "name": "吃了没",
   "appid": "__UNI__CHILEME",
   "description": "私密饮食记录和今天吃什么转盘",
-  "versionName": "0.2.0",
-  "versionCode": "20",
+  "versionName": "0.3.0",
+  "versionCode": "30",
   "transformPx": false,
   "app-plus": {
     "usingComponents": true,

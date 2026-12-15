@@ -1,6 +1,8 @@
 name = "foodnote-api"
 main = "src/index.ts"
 compatibility_date = "2026-12-14"
+workers_dev = true
+routes = [{ pattern = "eat.211508.xyz", custom_domain = true }]
 
 [[d1_databases]]
 binding = "DB"

@@ -1,34 +1,46 @@
 <template>
-  <view class="screen with-nav profile-screen"
-    ><view class="page-header"
-      ><button class="icon-btn" aria-label="返回记录" @click="home">
-        <AppIcon name="back" /></button
-      ><text class="header-title">我的</text
-      ><view class="header-spacer"></view></view
-    ><view class="profile-hero"
-      ><view class="avatar"><image src="/static/food/rice.svg" /></view
-      ><text class="profile-title">好好吃饭的人</text
-      ><text class="profile-email">{{
-        email || "我的私密饮食小记"
-      }}</text></view
-    ><view class="profile-card"
-      ><view class="profile-row" @click="go('categories')"
-        ><AppIcon name="grid" :size="20" /><text>分类管理</text
-        ><AppIcon name="chevron" :size="15" /></view
-      ><view class="profile-row" @click="go('wheel')"
-        ><AppIcon name="wheel" :size="20" /><text>我的转盘</text
-        ><AppIcon name="chevron" :size="15" /></view
-      ><view class="profile-row"
-        ><AppIcon name="lock" :size="19" /><text>记录默认私密</text
-        ><text class="row-hint">仅自己可见</text></view
-      ></view
-    ><view class="about-card"
-      ><text class="about-title">吃了没</text
-      ><text>好好吃饭，是认真生活的小事。</text
-      ><text class="version">版本 0.2.0 · 奶油黄的一天</text></view
-    ><button class="outline-button logout" @click="logout">退出登录</button
-    ><BottomNav active="profile"
-  /></view>
+  <view class="screen with-nav fixed-screen profile-screen">
+    <view class="page-header">
+      <button class="icon-btn" aria-label="返回记录" @click="home">
+        <AppIcon name="back" />
+      </button>
+      <text class="header-title">我的</text>
+      <view class="header-spacer"></view>
+    </view>
+    <scroll-view scroll-y class="page-scroll" :show-scrollbar="false">
+      <view class="profile-hero">
+        <view class="avatar"><image src="/static/food/rice.svg" /></view>
+        <text class="profile-title">好好吃饭的人</text>
+        <text class="profile-email">{{ email || "我的私密饮食小记" }}</text>
+      </view>
+      <view class="profile-card">
+        <view class="profile-row" @click="go('categories')">
+          <AppIcon name="grid" :size="20" />
+          <text>分类管理</text>
+          <AppIcon name="chevron" :size="15" />
+        </view>
+        <view class="profile-row" @click="go('wheel')">
+          <AppIcon name="wheel" :size="20" />
+          <text>我的转盘</text>
+          <AppIcon name="chevron" :size="15" />
+        </view>
+        <view class="profile-row">
+          <AppIcon name="lock" :size="19" />
+          <text>记录默认私密</text>
+          <text class="row-hint">仅自己可见</text>
+        </view>
+      </view>
+      <view class="about-card">
+        <text class="about-title">吃了没</text>
+        <text>好好吃饭，是认真生活的小事。</text>
+        <text class="version">版本 0.3.0 · 奶油黄的一天</text>
+      </view>
+    </scroll-view>
+    <view class="profile-actions">
+      <button class="outline-button logout" @click="logout">退出登录</button>
+    </view>
+    <BottomNav active="profile" />
+  </view>
 </template>
 <script>
 import AppIcon from "../../components/AppIcon.vue";
@@ -149,5 +161,12 @@ export default {
   max-width: 280px;
   margin: auto;
   color: #b47a64;
+}
+.profile-actions {
+  flex-shrink: 0;
+  padding: 14px 0 18px;
+}
+.profile-actions .logout {
+  display: block;
 }
 </style>
