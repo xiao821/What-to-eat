@@ -47,6 +47,7 @@ The launcher icon is **not finalized**. The in-app food mascot is UI artwork. A 
 │   ├── tests/local_smoke.py       # 仅用于一次性本地数据库的 API 验证
 │   └── wrangler.toml             # D1、R2、自定义域名绑定
 ├── scripts/bootstrap_account.py  # 首个个人账号的一次性初始化
+├── hbuilder-app/                 # prepare:apk 生成的独立打包项目，不提交 Git
 └── .github/workflows/            # H5 构建检查，不是 APK 打包流程
 ```
 
@@ -62,15 +63,21 @@ npm run dev:h5
 
 打开终端显示的本地地址，在浏览器开发者工具中查看 Console 和 Network。客户端 API 地址在 `uniapp/src/lib/api.js`，当前为 `https://eat.211508.xyz`。本地 H5 默认连接现有线上后端，保存和删除会影响自己的真实记录。
 
-Android/iOS 云打包还需要 CLI 原生运行时 `@dcloudio/uni-app-plus`，其版本必须和 `@dcloudio/vite-plugin-uni` 一致。构建 App 原生资源：
+Android/iOS 云打包需要 CLI 原生运行时 `@dcloudio/uni-app-plus`，其版本必须和 `@dcloudio/vite-plugin-uni` 一致。准备独立的 App 打包项目：
 
 ```bash
 cd uniapp
 npm ci
-npm run build:app
+npm run prepare:apk
 ```
 
-这一步生成 `dist/build/app/` 下的 App 原生资源，**不是 APK**。HBuilderX 的 CLI 编译器对未指定平台的 `uni build` 默认构建 H5；从 CLI 源项目直接打开打包流程可能仍只得到 H5。原生资源构建完成后，在 HBuilderX 导入 `uniapp/dist/build/app/` 目录进行 App 运行/调试，再从该 App 资源目标进入“发行 → 原生 App 云打包”，选 Android 并提交云端任务。确认界面出现云端任务进度后，再下载 APK。H5 使用 `npm run build:h5`。
+该命令先构建 `uniapp/dist/build/app/` 原生资源，再生成仓库根目录的 **`hbuilder-app/`**，同时复制 manifest 引用的桌面图标。资源构建本身不产生 APK。
+
+在 HBuilderX 使用“文件 → 导入 → 从本地目录导入”，选择 **`hbuilder-app/`**。左侧必须出现与 `uniapp` 并列的顶层项目 `hbuilder-app`，不能只展开 `uniapp/dist/build/app`。在这个新项目中打开 `manifest.json`，再选择“发行 → 原生 App 云打包 → Android”。成功提交后日志应依次出现“压缩打包资源”“向云端发送打包请求”“已成功提交到云端”，然后通过“发行 → 查看云打包状态”等待 APK 下载链接。
+
+当前 HBuilderX 对 CLI 源项目执行不带平台参数的 `uni build` 时会默认构建 H5，继而因没有 App manifest 而终止打包。独立 `hbuilder-app` 会被识别为 App 项目，直接打包已编译资源；这条流程已在 HBuilderX 5.39 上成功生成 Android APK。修改源代码后重新运行 `npm run prepare:apk`，日常源码仍在 `uniapp/src/` 中编辑。H5 使用 `npm run build:h5`。
+
+若 manifest 引用 `unpackage/res/icons/`，先在源项目中通过 HBuilderX 生成图标；缺少引用文件时 `prepare:apk` 会报错，而不会提交缺图的安装包。仓库默认的 `__UNI__CHILEME` 需要在本机替换成自己账号下的正式 AppID。
 
 HBuilderX 使用步骤：
 
