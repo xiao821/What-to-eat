@@ -5,7 +5,7 @@ import {
   pickSegment,
   targetRotation,
   wheelBackground,
-} from "../src/lib/wheel.js";
+} from "../uniapp/lib/wheel.js";
 
 test("weights divide the wheel and selection consistently, including large weights", () => {
   const segments = wheelSegments([

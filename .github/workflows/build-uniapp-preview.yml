@@ -1,32 +1,38 @@
-name: Build uni-app H5 preview
+name: Verify uni-app and build H5 preview
 
 on:
   push:
     branches: [main]
     paths:
       - 'uniapp/**'
+      - 'package*.json'
+      - 'vite.config.cjs'
+      - 'scripts/uni.cjs'
+      - 'scripts/check-app.mjs'
+      - 'tests/**'
       - '.github/workflows/build-uniapp-preview.yml'
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: uniapp
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: uniapp/package-lock.json
+          cache-dependency-path: package-lock.json
       - run: npm ci
       - run: npm test
       - run: npm run build:h5
+      - run: npm run build:app
       - uses: actions/upload-artifact@v4
         with:
           name: chi-le-me-h5-preview
-          path: uniapp/dist/build/h5/
+          path: dist/build/h5/
           if-no-files-found: error
           retention-days: 14

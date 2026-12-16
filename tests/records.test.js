@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { recordPayload, localDate } from "../src/lib/records.js";
-import { foodVisual, foodSrc } from "../src/lib/visuals.js";
+import { recordPayload, localDate } from "../uniapp/lib/records.js";
+import { foodVisual, foodSrc } from "../uniapp/lib/visuals.js";
 const original = { eaten_at: "2026-12-15T04:20:51.012801Z" };
 const form = {
   dish_name: " 酸汤面 ",

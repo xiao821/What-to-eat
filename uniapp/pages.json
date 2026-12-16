@@ -1,0 +1,28 @@
+{
+  "pages": [
+    {
+      "path": "pages/login/index"
+    },
+    {
+      "path": "pages/records/index"
+    },
+    {
+      "path": "pages/record-add/index"
+    },
+    {
+      "path": "pages/wheel/index"
+    },
+    {
+      "path": "pages/categories/index"
+    },
+    {
+      "path": "pages/profile/index"
+    }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "吃了没",
+    "backgroundColor": "#fffdf6",
+    "navigationStyle": "custom"
+  }
+}

@@ -1,8 +1,8 @@
 # 吃了没 · What-to-eat
 
-一个个人使用、默认私密的饮食记录 App，也帮你决定“今天吃什么”。当前版本 **0.3.1**，客户端使用 **uni-app + Vue 3**，后端使用 **Cloudflare Workers + D1 + 私有 R2**。
+一个个人使用、默认私密的饮食记录 App，也帮你决定“今天吃什么”。当前版本 **0.3.3**，客户端使用 **uni-app + Vue 3**，后端使用 **Cloudflare Workers + D1 + 私有 R2**。
 
-A private food journal and meal decision app for personal use. Built with uni-app and Vue 3, backed by Cloudflare Workers, D1, and private R2 storage. Current version: **0.3.1**.
+A private food journal and meal decision app for personal use. Built with uni-app and Vue 3, backed by Cloudflare Workers, D1, and private R2 storage. Current version: **0.3.3**.
 
 ## 功能 · Features
 
@@ -22,79 +22,53 @@ A private food journal and meal decision app for personal use. Built with uni-ap
 
 Records can be edited without recreating them or losing existing photos. Prices are stored as integer cents. Category icon choices persist across devices; older categories automatically use a name-based icon until you choose one.
 
-## 界面与 App 图标 · UI and launcher icon
+## 客户端结构 · Project structure
 
-界面使用奶油白、暖黄色和本地食物 SVG 插画。导航图标、食物图标和转盘指针均随项目打包，不依赖远程图标字体，也不受手机 emoji 样式影响。登录页保留简洁的邮箱密码入口，没有连接测试按钮。
-
-**手机桌面的 App 图标尚未定稿，也未配置正式的多尺寸启动图标。** 登录页的饭碗插画是界面素材，不代表已经确定了桌面图标。后续确定图标后，在 HBuilderX 的 `manifest.json → App 图标配置` 中生成 Android/iOS 所需尺寸。
-
-The launcher icon is **not finalized**. The in-app food mascot is UI artwork. A production launcher icon and native signing configuration are still required before release.
-
-## 项目结构 · Project structure
+**在 HBuilderX 里直接打开 `uniapp/`。** 这是 HBuilderX 默认模板创建的 Vue 3 项目，入口、页面清单和原生配置都在同一层。HBuilderX 使用内置编译器，直接运行和发行无需安装 npm 依赖。
 
 ```text
 .
-├── uniapp/                       # uni-app Vue 3 客户端，导入此目录
-│   ├── src/pages/                # 登录、记录、记录编辑、分类、转盘、我的
-│   ├── src/components/           # 导航、图标、记录详情弹层
-│   ├── src/lib/                  # API、会话、金额/日期、转盘计算
-│   ├── src/static/               # 本地图标及插画
-│   ├── src/manifest.json         # App 名称、版本及原生打包配置
-│   ├── scripts/                  # 生成 HBuilderX 独立 App 打包项目
-│   └── tests/                    # 记录编辑、图标和转盘回归测试
-├── cloudflare/
-│   ├── src/index.ts              # Workers API
-│   ├── migrations/               # D1 增量迁移
-│   ├── tests/local_smoke.py       # 仅用于一次性本地数据库的 API 验证
-│   └── wrangler.toml             # D1、R2、自定义域名绑定
-├── scripts/bootstrap_account.py  # 首个个人账号的一次性初始化
-├── hbuilder-app/                 # prepare:apk 生成的独立打包项目，不提交 Git
-└── .github/workflows/            # H5 构建检查，不是 APK 打包流程
+├── uniapp/                  # 唯一的客户端源码
+│   ├── App.vue、main.js     # 全局样式与 Vue 3 入口
+│   ├── index.html           # Web 入口
+│   ├── manifest.json        # AppID、Vue 版本、发行配置
+│   ├── pages.json           # 页面路由与全局导航样式
+│   ├── pages/               # 登录、记录、新增与编辑、分类、转盘、我的
+│   ├── components/          # 导航、图标、记录详情
+│   ├── lib/                 # API、会话、记录和转盘逻辑
+│   ├── static/              # 随客户端发布的界面素材
+│   └── res/                 # 桌面图标原图和各尺寸 PNG
+├── package.json             # 本地命令行和 GitHub Actions 使用的构建依赖
+├── tests/                   # 客户端回归测试
+├── cloudflare/              # Worker API、D1 迁移和本地集成测试
+└── scripts/                 # CLI 构建入口、产物检查和账号初始化
 ```
 
-## 浏览器与真机调试 · Development
+## 运行与打包 · Development and packaging
 
-浏览器开发不需要安装 Flutter、Android SDK 或模拟器。推荐 Node.js **22.19.0 或更新的 LTS 版本**；后端 Wrangler 对 Node 有最低版本要求。
+### HBuilderX
+
+1. 使用 HBuilderX App 开发版，选择“文件 → 导入 → 从本地目录导入”，选中仓库里的 `uniapp/`。如果工作区还保留旧版项目，先移除旧条目，保留磁盘文件。
+2. 选择“运行 → 运行到浏览器”预览 H5，或连接手机，选择“运行 → 运行到手机或模拟器”调试。
+3. 打开 `uniapp/manifest.json` 核对发行配置。当前桌面名称为“吃什么”，应用内标题为“吃了没”，版本为 `0.3.3`（33）。桌面图标原图在 `res/icon-source.jpg`，Android 和 iOS 各尺寸文件在 `res/icons/`。清理构建缓存时保留 `res/`。
+4. 生成安装包时选择“发行 → 原生 App 云打包”。Android 更新已有安装时沿用原包名和签名证书，iOS 需要对应的 Bundle ID、证书和描述文件。签名文件和密码请留在仓库外。
+
+本地导出的 App 资源位于 `uniapp/unpackage/resources/`，WGT 位于 `uniapp/unpackage/release/`。WGT 需要配套的原生运行环境，手机直接安装需要 APK 或 IPA。无需另建打包项目或导入编译目录。
+
+### 命令行与持续集成
+
+在**仓库根目录**使用 Node.js 22 LTS。若同时运行后端，建议使用 22.19.0 或更新的兼容 LTS 版本。
 
 ```bash
-cd uniapp
 npm ci
 npm run dev:h5
 ```
 
-打开终端显示的本地地址，在浏览器开发者工具中查看 Console 和 Network。客户端 API 地址在 `uniapp/src/lib/api.js`，当前为 `https://eat.211508.xyz`。本地 H5 默认连接现有线上后端，保存和删除会影响自己的真实记录。
+默认 API 地址在 `uniapp/lib/api.js`，指向 `https://eat.211508.xyz`。**默认预览连接线上服务，增删改会影响真实数据。**
 
-Android/iOS 云打包需要 CLI 原生运行时 `@dcloudio/uni-app-plus`，其版本必须和 `@dcloudio/vite-plugin-uni` 一致。准备独立的 App 打包项目：
+`scripts/uni.cjs` 让 DCloud CLI 直接读取 `uniapp/`。Web 和 App 分别使用 `-p h5` 与 `-p app`。命令行产物写入仓库根目录的 `dist/build/h5/` 和 `dist/build/app/`。GitHub Actions 在客户端或构建配置变更后运行测试、构建这两个目标并保存 H5 预览包。
 
-```bash
-cd uniapp
-npm ci
-npm run prepare:apk
-```
-
-该命令先构建 `uniapp/dist/build/app/` 原生资源，再生成仓库根目录的 **`hbuilder-app/`**，同时复制 manifest 引用的桌面图标。资源构建本身不产生 APK。
-
-在 HBuilderX 使用“文件 → 导入 → 从本地目录导入”，选择 **`hbuilder-app/`**。左侧必须出现与 `uniapp` 并列的顶层项目 `hbuilder-app`，不能只展开 `uniapp/dist/build/app`。在这个新项目中打开 `manifest.json`，再选择“发行 → 原生 App 云打包 → Android”。成功提交后日志应依次出现“压缩打包资源”“向云端发送打包请求”“已成功提交到云端”，然后通过“发行 → 查看云打包状态”等待 APK 下载链接。
-
-**HBuilderX 5.39 直接从此 CLI 源项目执行云打包，目前会落到 H5 编译。** HBuilderX 日志显示它执行 `uni.js build`（没有平台参数；CLI 默认值是 `h5`），随后虽然输出“编译成功”，云打包资源生成却报 `manifest false` 和 `compilerPackageResource false`，没有提交云端任务。AppID 校验和 Android 包名不是这个故障的原因。项目依赖中的 App 原生运行时也不能让这条无平台参数的命令自动切到 App。
-
-因此源代码仍在 `uniapp/src/` 正常开发，但 App 发行要先运行 `npm run prepare:apk` 生成独立的 `hbuilder-app/` 原生资源项目，再对 HBuilderX 中这个 App 项目执行“发行 → 原生 App 云打包”。此流程已成功提交云端并产出 APK。该处理让同一份源码继续作为唯一维护入口，同时给 HBuilderX 提供正确的 App 原生打包资源。
-
-记录照片预览会先用会话鉴权下载成临时文件，再将本地文件路径交给 Android/iOS 系统图片预览器；页面缩略图继续使用私有 API。转盘页面按手机可视高度排列并禁用页面纵向滚动；较短屏幕会收小转盘并为顶部指针留出位置。转盘动画先挂载动画状态，再更新旋转角度，避免 App WebView 合并同一帧内的样式更新而跳过过渡。
-
-若 manifest 引用 `unpackage/res/icons/`，先在源项目中通过 HBuilderX 生成图标；缺少引用文件时 `prepare:apk` 会报错，而不会提交缺图的安装包。仓库默认的 `__UNI__CHILEME` 需要在本机替换成自己账号下的正式 AppID。
-
-HBuilderX 使用步骤：
-
-1. 安装 HBuilderX（App 开发版），导入仓库内的 **`uniapp/` 目录**。
-2. 首次使用先在该目录运行 `npm ci`。
-3. 浏览器预览可使用上面的 `npm run dev:h5`；也可在 HBuilderX 中选择“运行 → 运行到浏览器”，按提示安装对应运行插件。
-4. Android 真机开启 USB 调试并连接电脑，选择“运行 → 运行到手机或模拟器”。日常修改可直接调试，不用每次重新安装发行 APK。
-5. iPhone 真机运行需要按 DCloud 当前要求准备 iOS 调试环境、基座及签名，具体取决于所选运行方式。
-
-**APK 可通过 HBuilderX 的“发行 → 原生 App 云打包”生成，不需要 GitHub Actions。** iOS 打包和安装仍需 Apple 签名/描述文件。当前 `__UNI__CHILEME` 是占位 AppID，正式云打包前需要在 DCloud 申请并替换，同时完成包名、证书、签名和桌面图标配置。
-
-For browser development, run `npm ci && npm run dev:h5` inside `uniapp/`. Use HBuilderX for device debugging and native cloud packaging. GitHub Actions builds an H5 artifact only; it is not required for APK packaging.
+Open `uniapp/` in HBuilderX for device debugging and native packaging. Run npm commands from the repository root. Both workflows use the same Vue 3 source files.
 
 ## Cloudflare 后端 · Backend
 
@@ -154,10 +128,12 @@ All records are private and owner-scoped. Photos require authentication. Maps, p
 ## 验证 · Validation
 
 ```bash
-cd uniapp
+npm ci
 npm test
 npm run build:h5
-cd ../cloudflare
+npm run build:app
+cd cloudflare
+npm ci
 npm run typecheck
 ```
 
@@ -165,6 +141,10 @@ npm run typecheck
 
 本地 API 测试只使用一次性数据库：先用 `wrangler d1 migrations apply foodnote-db --local --persist-to <一次性目录>` 建表，再用相同 `--persist-to` 启动 `wrangler dev --local --port 8799 --var BOOTSTRAP_SECRET:local-disposable-test`，然后运行 `python3 tests/local_smoke.py`。脚本地址固定为 localhost，每次需使用全新的本地数据库。
 
-本版完成 H5 生产构建及 320px / 390px 手机宽度检查，验证了记录编辑保存、图片直达预览、详情布局、分类固定按钮和图标保存。**Android/iOS 原生真机仍需在 HBuilderX 中验收。**
+`npm run build:app` 会检查 AppID、版本、Vue 3 运行时、启动文件、页面注册及原生图标。HBuilderX 导出本地 App 资源后，也可以从仓库根目录运行以下检查。
 
-Unit tests, a disposable local Worker integration test, and H5 responsive checks are included. Native Android/iOS device validation remains necessary.
+```bash
+node scripts/check-app.mjs uniapp/unpackage/resources/__UNI__F18476D/www
+```
+
+发布前请在真机上验证冷启动、相机和相册授权、私密照片预览、转盘动画以及已有版本的覆盖安装。

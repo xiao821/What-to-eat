@@ -33,7 +33,7 @@
       <view class="about-card">
         <text class="about-title">吃了没</text>
         <text>好好吃饭，是认真生活的小事。</text>
-        <text class="version">版本 0.3.0 · 奶油黄的一天</text>
+        <text class="version">版本 0.3.3 · 奶油黄的一天</text>
       </view>
     </scroll-view>
     <view class="profile-actions">
