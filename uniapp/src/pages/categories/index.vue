@@ -60,13 +60,11 @@
       >
         {{ deleting ? "完成" : "删除分类" }}
       </button>
-      <text class="category-tip">
+      <text v-if="deleting || editing" class="category-tip">
         {{
           deleting
             ? "点击分类右上角，删除不需要的分类"
-            : editing
-              ? "点击分类，即可重新选择图标"
-              : "分类区域可上下滑动"
+            : "点击分类，即可重新选择图标"
         }}
       </text>
     </view>

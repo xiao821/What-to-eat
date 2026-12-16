@@ -13,7 +13,7 @@
         <AppIcon name="settings" />
       </button>
     </view>
-    <scroll-view scroll-y class="page-scroll" :show-scrollbar="false">
+    <view class="wheel-content">
       <view class="wheel-heading">
         <text class="sunburst">☀</text>
         <text>想吃什么</text>
@@ -23,41 +23,41 @@
       <view v-if="error" class="error-box" @click="load">
         {{ error }} · 点击重试
       </view>
-      <view class="wheel-frame">
-        <image
-          class="wheel-pointer"
-          src="/static/icons/wheel-pointer.svg"
-          mode="aspectFit"
-        />
-        <view class="wheel-ring">
-          <view
-            class="wheel-disc"
-            :style="{
-              transform: 'rotate(' + rotation + 'deg)',
-              transition: spinning
-                ? 'transform 3.8s cubic-bezier(.15,.7,.12,1)'
-                : 'none',
-            }"
-          >
-            <image class="wheel-background" :src="wheelBackground(segments)" />
+      <view class="wheel-stage">
+        <view class="wheel-frame">
+          <image
+            class="wheel-pointer"
+            src="/static/icons/wheel-pointer.svg"
+            mode="aspectFit"
+          />
+          <view class="wheel-ring">
             <view
-              v-for="(s, i) in segments"
-              :key="s.id || i"
-              class="segment-icon"
-              :style="segmentPosition(s)"
+              :class="['wheel-disc', { spinning }]"
+              :style="{ transform: 'rotate(' + rotation + 'deg)' }"
             >
-              <image :src="foodSrc(s.name)" mode="aspectFit" />
+              <image
+                class="wheel-background"
+                :src="wheelBackground(segments)"
+              />
+              <view
+                v-for="(s, i) in segments"
+                :key="s.id || i"
+                class="segment-icon"
+                :style="segmentPosition(s)"
+              >
+                <image :src="foodSrc(s.name)" mode="aspectFit" />
+              </view>
             </view>
           </view>
+          <button
+            class="wheel-center"
+            :disabled="spinning || loading"
+            aria-label="开始转盘"
+            @click="spin"
+          >
+            <text>★</text>
+          </button>
         </view>
-        <button
-          class="wheel-center"
-          :disabled="spinning || loading"
-          aria-label="开始转盘"
-          @click="spin"
-        >
-          <text>★</text>
-        </button>
       </view>
       <view class="result-card">
         <template v-if="chosen">
@@ -80,7 +80,7 @@
           </view>
         </template>
       </view>
-    </scroll-view>
+    </view>
     <view class="wheel-actions">
       <button
         class="yellow-button spin-button"
@@ -233,6 +233,7 @@ export default {
     if (guardAuth()) this.load();
   },
   onUnload() {
+    clearTimeout(this.spinStartTimer);
     clearTimeout(this.spinTimer);
   },
   methods: {
@@ -276,11 +277,19 @@ export default {
       const selected = pickSegment(this.segments);
       this.spinning = true;
       this.chosen = null;
-      this.rotation = targetRotation(this.rotation, selected.center);
-      this.spinTimer = setTimeout(() => {
-        this.chosen = selected;
-        this.spinning = false;
-      }, 3800);
+      const nextRotation = targetRotation(this.rotation, selected.center);
+      // App WebView may coalesce the class and transform updates from one tick,
+      // which skips the transition. Commit the transition class first.
+      this.$nextTick(() => {
+        this.spinStartTimer = setTimeout(() => {
+          if (!this.spinning) return;
+          this.rotation = nextRotation;
+          this.spinTimer = setTimeout(() => {
+            this.chosen = selected;
+            this.spinning = false;
+          }, 3850);
+        }, 50);
+      });
     },
     changeWheel(e) {
       if (this.spinning) return;
@@ -360,7 +369,13 @@ export default {
   padding-right: 24px;
 }
 .wheel-screen .page-header {
-  margin-bottom: 21px;
+  margin-bottom: clamp(4px, 1.4dvh, 12px);
+}
+.wheel-content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 .wheel-heading {
   display: flex;
@@ -370,7 +385,8 @@ export default {
   font-size: 28px;
   font-weight: 800;
   letter-spacing: 1px;
-  margin-top: 8px;
+  margin-top: 0;
+  flex-shrink: 0;
 }
 .sunburst {
   font-size: 24px;
@@ -385,15 +401,24 @@ export default {
   text-align: center;
   color: #b4a77f;
   font-size: 10px;
-  margin: 10px 0 30px;
+  margin: 5px 0 clamp(8px, 2dvh, 16px);
   letter-spacing: 1px;
+  flex-shrink: 0;
+}
+.wheel-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: clamp(16px, 3dvh, 24px);
 }
 .wheel-frame {
   position: relative;
-  width: 100%;
+  width: min(100%, 36dvh, 345px);
   max-width: 345px;
   aspect-ratio: 1;
-  margin: 0 auto;
+  flex-shrink: 0;
 }
 .wheel-ring {
   position: absolute;
@@ -413,6 +438,9 @@ export default {
   height: 100%;
   border-radius: 50%;
   overflow: hidden;
+}
+.wheel-disc.spinning {
+  transition: transform 3.8s cubic-bezier(0.15, 0.7, 0.12, 1);
 }
 .wheel-background {
   position: absolute;
@@ -465,7 +493,7 @@ export default {
   color: #fff9de;
 }
 .result-card {
-  margin: 30px auto 21px;
+  margin: clamp(5px, 1.4dvh, 12px) auto clamp(5px, 1.4dvh, 12px);
   max-width: 300px;
   min-height: 83px;
   display: flex;
@@ -475,6 +503,7 @@ export default {
   background: #f9ebce;
   border-radius: 20px;
   padding: 8px 14px;
+  flex-shrink: 0;
 }
 .result-card image {
   width: 68px;
@@ -611,10 +640,7 @@ export default {
   margin: 5px 0 0;
   line-height: 26px;
 }
-.wheel-screen .result-card {
-  margin-bottom: 20px;
-}
-.wheel-screen .wheel-frame {
-  width: min(100%, 345px);
+.wheel-screen .wheel-actions {
+  padding-top: 8px;
 }
 </style>

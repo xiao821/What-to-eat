@@ -1,8 +1,8 @@
 # 吃了没 · What-to-eat
 
-一个个人使用、默认私密的饮食记录 App，也帮你决定“今天吃什么”。当前版本 **0.3.0**，客户端使用 **uni-app + Vue 3**，后端使用 **Cloudflare Workers + D1 + 私有 R2**。
+一个个人使用、默认私密的饮食记录 App，也帮你决定“今天吃什么”。当前版本 **0.3.1**，客户端使用 **uni-app + Vue 3**，后端使用 **Cloudflare Workers + D1 + 私有 R2**。
 
-A private food journal and meal decision app for personal use. Built with uni-app and Vue 3, backed by Cloudflare Workers, D1, and private R2 storage. Current version: **0.3.0**.
+A private food journal and meal decision app for personal use. Built with uni-app and Vue 3, backed by Cloudflare Workers, D1, and private R2 storage. Current version: **0.3.1**.
 
 ## 功能 · Features
 
@@ -40,6 +40,7 @@ The launcher icon is **not finalized**. The in-app food mascot is UI artwork. A 
 │   ├── src/lib/                  # API、会话、金额/日期、转盘计算
 │   ├── src/static/               # 本地图标及插画
 │   ├── src/manifest.json         # App 名称、版本及原生打包配置
+│   ├── scripts/                  # 生成 HBuilderX 独立 App 打包项目
 │   └── tests/                    # 记录编辑、图标和转盘回归测试
 ├── cloudflare/
 │   ├── src/index.ts              # Workers API
@@ -75,7 +76,11 @@ npm run prepare:apk
 
 在 HBuilderX 使用“文件 → 导入 → 从本地目录导入”，选择 **`hbuilder-app/`**。左侧必须出现与 `uniapp` 并列的顶层项目 `hbuilder-app`，不能只展开 `uniapp/dist/build/app`。在这个新项目中打开 `manifest.json`，再选择“发行 → 原生 App 云打包 → Android”。成功提交后日志应依次出现“压缩打包资源”“向云端发送打包请求”“已成功提交到云端”，然后通过“发行 → 查看云打包状态”等待 APK 下载链接。
 
-当前 HBuilderX 对 CLI 源项目执行不带平台参数的 `uni build` 时会默认构建 H5，继而因没有 App manifest 而终止打包。独立 `hbuilder-app` 会被识别为 App 项目，直接打包已编译资源；这条流程已在 HBuilderX 5.39 上成功生成 Android APK。修改源代码后重新运行 `npm run prepare:apk`，日常源码仍在 `uniapp/src/` 中编辑。H5 使用 `npm run build:h5`。
+**HBuilderX 5.39 直接从此 CLI 源项目执行云打包，目前会落到 H5 编译。** HBuilderX 日志显示它执行 `uni.js build`（没有平台参数；CLI 默认值是 `h5`），随后虽然输出“编译成功”，云打包资源生成却报 `manifest false` 和 `compilerPackageResource false`，没有提交云端任务。AppID 校验和 Android 包名不是这个故障的原因。项目依赖中的 App 原生运行时也不能让这条无平台参数的命令自动切到 App。
+
+因此源代码仍在 `uniapp/src/` 正常开发，但 App 发行要先运行 `npm run prepare:apk` 生成独立的 `hbuilder-app/` 原生资源项目，再对 HBuilderX 中这个 App 项目执行“发行 → 原生 App 云打包”。此流程已成功提交云端并产出 APK。该处理让同一份源码继续作为唯一维护入口，同时给 HBuilderX 提供正确的 App 原生打包资源。
+
+记录照片预览会先用会话鉴权下载成临时文件，再将本地文件路径交给 Android/iOS 系统图片预览器；页面缩略图继续使用私有 API。转盘页面按手机可视高度排列并禁用页面纵向滚动；较短屏幕会收小转盘并为顶部指针留出位置。转盘动画先挂载动画状态，再更新旋转角度，避免 App WebView 合并同一帧内的样式更新而跳过过渡。
 
 若 manifest 引用 `unpackage/res/icons/`，先在源项目中通过 HBuilderX 生成图标；缺少引用文件时 `prepare:apk` 会报错，而不会提交缺图的安装包。仓库默认的 `__UNI__CHILEME` 需要在本机替换成自己账号下的正式 AppID。
 

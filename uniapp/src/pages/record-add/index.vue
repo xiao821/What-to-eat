@@ -205,7 +205,12 @@
 <script>
 import AppIcon from "../../components/AppIcon.vue";
 import { foodSrc } from "../../lib/visuals";
-import { request, uploadImage, privateImage } from "../../lib/api";
+import {
+  request,
+  uploadImage,
+  privateImage,
+  privateImageFile,
+} from "../../lib/api";
 import { guardAuth, toast } from "../../lib/common";
 import { localDate, recordPayload } from "../../lib/records";
 export default {
@@ -282,12 +287,21 @@ export default {
         this.loadingRecord = false;
       }
     },
-    previewExisting(image) {
-      if (image.src)
-        uni.previewImage({
-          urls: this.existingPhotos.filter((p) => p.src).map((p) => p.src),
-          current: image.src,
-        });
+    async previewExisting(image) {
+      const available = this.existingPhotos.filter((photo) => photo.src);
+      if (!image.src || !available.length) return;
+      uni.showLoading({ title: "正在加载图片", mask: true });
+      try {
+        const urls = await Promise.all(
+          available.map((photo) => privateImageFile(photo.id)),
+        );
+        uni.hideLoading();
+        const current = available.findIndex((photo) => photo.id === image.id);
+        uni.previewImage({ urls, current });
+      } catch (e) {
+        uni.hideLoading();
+        toast(e.message);
+      }
     },
     removeExisting(image) {
       uni.showModal({

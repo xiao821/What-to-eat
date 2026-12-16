@@ -191,7 +191,7 @@
 import AppIcon from "../../components/AppIcon.vue";
 import BottomNav from "../../components/BottomNav.vue";
 import RecordDetail from "../../components/RecordDetail.vue";
-import { request, privateImage } from "../../lib/api";
+import { request, privateImage, privateImageFile } from "../../lib/api";
 import { guardAuth, formatDate, ratingLabel, toast } from "../../lib/common";
 import { foodVisual, foodSrc } from "../../lib/visuals";
 export default {
@@ -317,7 +317,7 @@ export default {
       uni.showLoading({ title: "正在加载图片", mask: true });
       try {
         const images = await Promise.all(
-          record.images.map((image) => privateImage(image.id)),
+          record.images.map((image) => privateImageFile(image.id)),
         );
         uni.hideLoading();
         uni.previewImage({ urls: images, current: 0 });
@@ -327,7 +327,22 @@ export default {
       }
     },
     preview(index) {
-      uni.previewImage({ urls: this.detailImages, current: index });
+      const images = this.selected?.images || [];
+      if (!images.length) return;
+      this.previewPrivateImages(images, index);
+    },
+    async previewPrivateImages(images, current) {
+      uni.showLoading({ title: "正在加载图片", mask: true });
+      try {
+        const paths = await Promise.all(
+          images.map((image) => privateImageFile(image.id)),
+        );
+        uni.hideLoading();
+        uni.previewImage({ urls: paths, current });
+      } catch (e) {
+        uni.hideLoading();
+        toast(e.message);
+      }
     },
     editRecord(record) {
       this.selected = null;

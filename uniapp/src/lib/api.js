@@ -118,3 +118,26 @@ export function privateImage(id) {
     });
   });
 }
+
+// Native uni.previewImage expects a local file path or an ordinary image URL;
+// the authenticated thumbnail data URL is not a portable App preview source.
+// Download each private image with the session header and pass its temporary
+// file path to the platform previewer.
+export function privateImageFile(id) {
+  return new Promise((resolve, reject) => {
+    uni.downloadFile({
+      url: imageUrl(id),
+      header: { authorization: `Bearer ${getToken()}` },
+      timeout: 30000,
+      success(response) {
+        if (response.statusCode === 200 && response.tempFilePath) {
+          resolve(response.tempFilePath);
+        } else {
+          reject(new Error("照片暂时无法读取"));
+        }
+      },
+      fail: (error) =>
+        reject(new Error(`照片加载失败：${error.errMsg || "网络异常"}`)),
+    });
+  });
+}
