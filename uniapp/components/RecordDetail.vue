@@ -4,7 +4,7 @@
       <view class="detail-header">
         <view>
           <text class="detail-eyebrow">这一餐的小记</text>
-          <text class="detail-title">{{ record.dish_name }}</text>
+          <text class="detail-title">{{ mealTitle }}</text>
         </view>
         <button class="icon-btn" aria-label="关闭详情" @click="$emit('close')">
           <AppIcon name="close" />
@@ -27,14 +27,22 @@
                     : "¥" + (record.price_cents / 100).toFixed(2)
                 }}
               </text>
-              <text class="price-caption">本次花费</text>
+              <text class="price-caption">本次总花费</text>
+            </view>
+          </view>
+          <view v-if="mealDishes.length > 1 || mealDishes[0]?.stall_name" class="detail-dishes">
+            <text class="section-label">这顿吃了什么 · {{ mealDishes.length }} 道</text>
+            <view v-for="(dish, index) in mealDishes" :key="dish.id || index" class="detail-dish-row">
+              <view>
+                <text class="detail-dish-name">{{ dish.dish_name }}</text>
+                <text v-if="dish.stall_name" class="detail-dish-stall">{{ dish.stall_name }}</text>
+              </view>
+              <text :class="['dish-rating', dish.rating]">{{ ratingLabel(dish.rating) }}</text>
             </view>
           </view>
           <view class="detail-tags">
-            <text :class="['rating-tag', record.rating]">
-              {{ ratingLabel(record.rating) }}
-            </text>
-            <text v-if="record.category_name">{{ record.category_name }}</text>
+            <text v-if="mealDishes.length === 1" :class="['rating-tag', mealDishes[0].rating]">{{ ratingLabel(mealDishes[0].rating) }}</text>
+            <text v-for="dish in mealDishes.filter((item) => item.category_name)" :key="dish.id || dish.dish_name" class="category-tag">{{ dish.category_name }}</text>
           </view>
           <view v-if="record.location_text" class="detail-section">
             <view class="section-label">
@@ -89,6 +97,14 @@ export default {
     photoError: String,
   },
   emits: ["close", "preview", "edit", "retry"],
+  computed: {
+    mealDishes() {
+      return this.record?.dishes?.length ? this.record.dishes : [{ dish_name: this.record?.dish_name, rating: this.record?.rating, category_name: this.record?.category_name }];
+    },
+    mealTitle() {
+      return this.mealDishes.length === 1 ? this.mealDishes[0].dish_name : `${this.mealDishes[0].dish_name} 等 ${this.mealDishes.length} 道菜`;
+    },
+  },
   methods: { formatDate, ratingLabel },
 };
 </script>
@@ -178,6 +194,44 @@ export default {
   gap: 8px;
   flex-wrap: wrap;
   margin-top: 18px;
+}
+.detail-dishes {
+  padding: 16px;
+  margin-top: 18px;
+  border-radius: 15px;
+  background: #faf6ec;
+}
+.detail-dish-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 0 0;
+}
+.detail-dish-name,
+.detail-dish-stall {
+  display: block;
+}
+.detail-dish-name {
+  color: #51483a;
+  font-size: 13px;
+  font-weight: 600;
+}
+.detail-dish-stall {
+  margin-top: 3px;
+  color: #a79a82;
+  font-size: 10px;
+}
+.dish-rating {
+  flex-shrink: 0;
+  color: #90763c;
+  font-size: 10px;
+}
+.dish-rating.bad {
+  color: #b46754;
+}
+.category-tag {
+  color: #948165;
 }
 .detail-tags > text {
   padding: 5px 11px;

@@ -1,0 +1,4 @@
+# Copy to .dev.vars for local Worker development; never commit the real file.
+DEEPSEEK_BASE_URL=https://aiapi.szmckj.cn/v1
+DEEPSEEK_MODEL=deepseek-flash
+DEEPSEEK_API_KEY=replace-with-your-rotated-key

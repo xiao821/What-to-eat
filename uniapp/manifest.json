@@ -1,74 +1,72 @@
 {
-  "name": "吃什么",
-  "appid": "__UNI__F18476D",
-  "description": "私密饮食记录和今天吃什么转盘",
-  "versionName": "0.3.3",
-  "versionCode": 33,
-  "transformPx": false,
-  "app-plus": {
-    "usingComponents": true,
-    "nvueStyleCompiler": "uni-app",
-    "compilerVersion": 3,
-    "splashscreen": {
-      "alwaysShowBeforeRender": true,
-      "waiting": true,
-      "autoclose": true,
-      "delay": 0
-    },
-    "modules": {},
-    "distribute": {
-      "android": {
-        "permissions": [
-          "<uses-permission android:name=\"android.permission.INTERNET\"/>"
-        ]
-      },
-      "ios": {
-        "dSYMs": false,
-        "privacyDescription": {
-          "NSCameraUsageDescription": "用于拍摄本次用餐的照片，添加到你的饮食记录。",
-          "NSPhotoLibraryUsageDescription": "用于选择已有的用餐照片，添加到你的饮食记录。"
-        }
-      },
-      "sdkConfigs": {},
-      "icons": {
-        "android": {
-          "hdpi": "res/icons/72x72.png",
-          "xhdpi": "res/icons/96x96.png",
-          "xxhdpi": "res/icons/144x144.png",
-          "xxxhdpi": "res/icons/192x192.png"
+    "name" : "吃什么",
+    "appid" : "__UNI__F18476D",
+    "description" : "私密饮食记录和今天吃什么转盘",
+    "versionName" : "0.3.7",
+    "versionCode" : 37,
+    "transformPx" : false,
+    "app-plus" : {
+        "usingComponents" : true,
+        "nvueStyleCompiler" : "uni-app",
+        "compilerVersion" : 3,
+        "splashscreen" : {
+            "alwaysShowBeforeRender" : true,
+            "waiting" : true,
+            "autoclose" : true,
+            "delay" : 0
         },
-        "ios": {
-          "appstore": "res/icons/1024x1024.png",
-          "ipad": {
-            "app": "res/icons/76x76.png",
-            "app@2x": "res/icons/152x152.png",
-            "notification": "res/icons/20x20.png",
-            "notification@2x": "res/icons/40x40.png",
-            "proapp@2x": "res/icons/167x167.png",
-            "settings": "res/icons/29x29.png",
-            "settings@2x": "res/icons/58x58.png",
-            "spotlight": "res/icons/40x40.png",
-            "spotlight@2x": "res/icons/80x80.png"
-          },
-          "iphone": {
-            "app@2x": "res/icons/120x120.png",
-            "app@3x": "res/icons/180x180.png",
-            "notification@2x": "res/icons/40x40.png",
-            "notification@3x": "res/icons/60x60.png",
-            "settings@2x": "res/icons/58x58.png",
-            "settings@3x": "res/icons/87x87.png",
-            "spotlight@2x": "res/icons/80x80.png",
-            "spotlight@3x": "res/icons/120x120.png"
-          }
+        "modules" : {},
+        "distribute" : {
+            "android" : {
+                "permissions" : [ "<uses-permission android:name=\"android.permission.INTERNET\"/>" ]
+            },
+            "ios" : {
+                "dSYMs" : false,
+                "privacyDescription" : {
+                    "NSCameraUsageDescription" : "用于拍摄本次用餐的照片，添加到你的饮食记录。",
+                    "NSPhotoLibraryUsageDescription" : "用于选择已有的用餐照片，添加到你的饮食记录。"
+                }
+            },
+            "sdkConfigs" : {},
+            "icons" : {
+                "android" : {
+                    "hdpi" : "res/icons/72x72.png",
+                    "xhdpi" : "res/icons/96x96.png",
+                    "xxhdpi" : "res/icons/144x144.png",
+                    "xxxhdpi" : "res/icons/192x192.png"
+                },
+                "ios" : {
+                    "appstore" : "res/icons/1024x1024.png",
+                    "ipad" : {
+                        "app" : "res/icons/76x76.png",
+                        "app@2x" : "res/icons/152x152.png",
+                        "notification" : "res/icons/20x20.png",
+                        "notification@2x" : "res/icons/40x40.png",
+                        "proapp@2x" : "res/icons/167x167.png",
+                        "settings" : "res/icons/29x29.png",
+                        "settings@2x" : "res/icons/58x58.png",
+                        "spotlight" : "res/icons/40x40.png",
+                        "spotlight@2x" : "res/icons/80x80.png"
+                    },
+                    "iphone" : {
+                        "app@2x" : "res/icons/120x120.png",
+                        "app@3x" : "res/icons/180x180.png",
+                        "notification@2x" : "res/icons/40x40.png",
+                        "notification@3x" : "res/icons/60x60.png",
+                        "settings@2x" : "res/icons/58x58.png",
+                        "settings@3x" : "res/icons/87x87.png",
+                        "spotlight@2x" : "res/icons/80x80.png",
+                        "spotlight@3x" : "res/icons/120x120.png"
+                    }
+                }
+            }
         }
-      }
+    },
+    "vueVersion" : "3",
+    "h5" : {
+        "title" : "吃了没"
+    },
+    "uniStatistics" : {
+        "enable" : false
     }
-  },
-  "vueVersion": "3",
-  "h5": {
-    "title": "吃了没"
-  },
-  "uniStatistics": {
-    "enable": false
-  }
 }

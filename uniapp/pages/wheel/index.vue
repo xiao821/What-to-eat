@@ -14,12 +14,6 @@
       </button>
     </view>
     <view class="wheel-content">
-      <view class="wheel-heading">
-        <text class="sunburst">☀</text>
-        <text>想吃什么</text>
-        <text class="sunburst right">☀</text>
-      </view>
-      <text class="wheel-hint">把纠结交给转盘，把快乐留给吃饭</text>
       <view v-if="error" class="error-box" @click="load">
         {{ error }} · 点击重试
       </view>
@@ -98,6 +92,11 @@
                   ? "开始转盘"
                   : "添加转盘选项"
         }}
+      </button>
+      <button class="ai-entry" @click="openAiRecommend">
+        <text class="ai-entry-icon">✦</text>
+        <text>聊聊今晚吃什么</text>
+        <text class="ai-entry-arrow">›</text>
       </button>
       <button class="manage-link" @click="showManager = true">
         自定义转盘 · {{ items.length }} 个选项
@@ -241,6 +240,19 @@ export default {
     wheelBackground,
     home() {
       uni.reLaunch({ url: "/pages/records/index" });
+    },
+    openAiRecommend() {
+      const url = "/pages/recommend/index";
+      uni.navigateTo({
+        url,
+        fail: (error) => {
+          console.warn("Could not open AI recommendation page", error);
+          uni.reLaunch({
+            url,
+            fail: () => toast("请重新编译安装包含 AI 推荐页的 App"),
+          });
+        },
+      });
     },
     closeManager() {
       this.showManager = false;
@@ -411,7 +423,7 @@ export default {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding-top: clamp(16px, 3dvh, 24px);
+  padding-bottom: clamp(16px, 3dvh, 28px);
 }
 .wheel-frame {
   position: relative;
@@ -493,7 +505,7 @@ export default {
   color: #fff9de;
 }
 .result-card {
-  margin: clamp(5px, 1.4dvh, 12px) auto clamp(5px, 1.4dvh, 12px);
+  margin: 10px auto clamp(8px, 1.5dvh, 14px);
   max-width: 300px;
   min-height: 83px;
   display: flex;
@@ -639,6 +651,31 @@ export default {
 .wheel-actions .manage-link {
   margin: 5px 0 0;
   line-height: 26px;
+}
+.ai-entry {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 42px;
+  margin: 10px 0 0;
+  padding: 0 14px;
+  border: 1px solid #eadbb9;
+  border-radius: 14px;
+  background: #fffdf6;
+  color: #786344;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ai-entry-icon {
+  color: #d6a928;
+  font-size: 17px;
+}
+.ai-entry-arrow {
+  margin-left: 2px;
+  color: #b3a17d;
+  font-size: 20px;
 }
 .wheel-screen .wheel-actions {
   padding-top: 8px;

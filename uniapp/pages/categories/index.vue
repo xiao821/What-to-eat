@@ -131,7 +131,7 @@
 import AppIcon from "../../components/AppIcon.vue";
 import BottomNav from "../../components/BottomNav.vue";
 import { foodVisual, foodSrc, iconOptions } from "../../lib/visuals";
-import { request } from "../../lib/api";
+import { request, cachedResponse } from "../../lib/api";
 import { guardAuth, toast } from "../../lib/common";
 export default {
   components: { AppIcon, BottomNav },
@@ -160,7 +160,9 @@ export default {
       uni.reLaunch({ url: "/pages/records/index" });
     },
     async load() {
-      this.loading = true;
+      const cached = cachedResponse("/categories");
+      if (Array.isArray(cached)) this.categories = cached;
+      this.loading = !Array.isArray(cached) && !this.categories.length;
       this.error = "";
       try {
         this.categories = await request("/categories");

@@ -1,5 +1,6 @@
 .DS_Store
 .env
+cloudflare/.dev.vars
 build/
 node_modules/
 .wrangler/

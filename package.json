@@ -1,6 +1,6 @@
 {
   "name": "chi-le-me-uniapp",
-  "version": "0.3.3",
+  "version": "0.3.7",
   "private": true,
   "scripts": {
     "dev:h5": "node scripts/uni.cjs -p h5 -c vite.config.cjs",

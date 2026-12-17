@@ -29,11 +29,17 @@
           <text>记录默认私密</text>
           <text class="row-hint">仅自己可见</text>
         </view>
+        <view class="profile-row" @click="exportTimings">
+          <AppIcon name="settings" :size="19" />
+          <text>导出接口诊断记录</text>
+          <text class="row-hint">复制文本</text>
+          <AppIcon name="chevron" :size="15" />
+        </view>
       </view>
       <view class="about-card">
         <text class="about-title">吃了没</text>
         <text>好好吃饭，是认真生活的小事。</text>
-        <text class="version">版本 0.3.3 · 奶油黄的一天</text>
+        <text class="version">版本 0.3.7 · 奶油黄的一天</text>
       </view>
     </scroll-view>
     <view class="profile-actions">
@@ -45,7 +51,7 @@
 <script>
 import AppIcon from "../../components/AppIcon.vue";
 import BottomNav from "../../components/BottomNav.vue";
-import { request, clearToken } from "../../lib/api";
+import { request, clearToken, exportApiTimings } from "../../lib/api";
 import { guardAuth } from "../../lib/common";
 export default {
   components: { AppIcon, BottomNav },
@@ -61,6 +67,13 @@ export default {
     },
     go(page) {
       uni.reLaunch({ url: `/pages/${page}/index` });
+    },
+    exportTimings() {
+      uni.setClipboardData({
+        data: exportApiTimings(),
+        success: () => uni.showToast({ title: "诊断记录已复制", icon: "success" }),
+        fail: () => uni.showToast({ title: "复制失败，请重试", icon: "none" }),
+      });
     },
     logout() {
       uni.showModal({

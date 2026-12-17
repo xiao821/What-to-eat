@@ -13,6 +13,9 @@
       "path": "pages/wheel/index"
     },
     {
+      "path": "pages/recommend/index"
+    },
+    {
       "path": "pages/categories/index"
     },
     {

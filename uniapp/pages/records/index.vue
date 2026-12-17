@@ -47,7 +47,7 @@
     </scroll-view>
     <view class="list-caption">
       <text>{{ search ? "搜索结果" : "每一顿，都有好味道" }}</text>
-      <text>{{ visibleRecords.length }} 条记录</text>
+      <text>{{ visibleRecords.length }} 次用餐</text>
     </view>
     <scroll-view
       scroll-y
@@ -57,8 +57,8 @@
       :refresher-triggered="refreshing"
       @refresherrefresh="refresh"
     >
-      <view v-if="loading" class="empty-state">正在翻开你的饮食小记…</view>
-      <view v-else-if="error" class="error-box" @click="loadRecords">
+      <view v-if="loading && !records.length" class="empty-state">正在翻开你的饮食小记…</view>
+      <view v-else-if="error && !records.length" class="error-box" @click="loadRecords">
         {{ error }} · 点击重试
       </view>
       <view v-else-if="!visibleRecords.length" class="empty-state">
@@ -79,6 +79,9 @@
         </button>
       </view>
       <view v-else class="record-list">
+        <view v-if="error" class="error-box" @click="refresh">
+          更新失败，正在显示上次记录 · 点击重试
+        </view>
         <view
           v-for="record in visibleRecords"
           :key="record.id"
@@ -119,7 +122,7 @@
           </view>
           <view class="record-content">
             <view class="record-title-row">
-              <text class="record-name">{{ record.dish_name }}</text>
+              <text class="record-name">{{ mealTitle(record) }}</text>
               <button
                 class="icon-btn row-more"
                 aria-label="记录操作"
@@ -131,7 +134,7 @@
             <text class="record-shop">
               {{ record.shop_name || "好好吃饭的一天" }}
             </text>
-            <view class="rating-row">
+            <view v-if="!record.dishes || record.dishes.length <= 1" class="rating-row">
               <view :class="['rating-face', record.rating]">
                 {{
                   record.rating === "good"
@@ -145,6 +148,7 @@
                 {{ ratingLabel(record.rating) }}
               </text>
             </view>
+            <text v-else class="meal-dish-summary">{{ record.dishes.map((dish) => dish.dish_name).join('、') }}</text>
             <view class="record-location">
               <AppIcon name="pin" :size="10" />
               <text>
@@ -191,9 +195,10 @@
 import AppIcon from "../../components/AppIcon.vue";
 import BottomNav from "../../components/BottomNav.vue";
 import RecordDetail from "../../components/RecordDetail.vue";
-import { request, privateImage, privateImageFile } from "../../lib/api";
+import { request, cachedResponse, privateImage, privateImageFile } from "../../lib/api";
 import { guardAuth, formatDate, ratingLabel, toast } from "../../lib/common";
 import { foodVisual, foodSrc } from "../../lib/visuals";
+import { forEachConcurrent } from "../../lib/concurrency";
 export default {
   components: { AppIcon, BottomNav, RecordDetail },
   data() {
@@ -210,6 +215,8 @@ export default {
       loadingPhotos: false,
       photoError: "",
       refreshing: false,
+      pageVisible: false,
+      thumbnailGeneration: 0,
     };
   },
   computed: {
@@ -217,15 +224,16 @@ export default {
       const q = this.search.trim().toLowerCase();
       return this.records.filter(
         (r) =>
-          (!this.filter || r.category_id === this.filter) &&
+          (!this.filter || r.category_id === this.filter || r.dishes?.some((dish) => dish.category_id === this.filter)) &&
           (!q ||
-            [r.dish_name, r.shop_name, r.notes, r.location_text].some((v) =>
+            [r.dish_name, r.shop_name, r.notes, r.location_text, ...(r.dishes || []).flatMap((dish) => [dish.dish_name, dish.stall_name])].some((v) =>
               (v || "").toLowerCase().includes(q),
             )),
       );
     },
   },
   onShow() {
+    this.pageVisible = true;
     if (guardAuth()) {
       const saved = uni.getStorageSync("chi-le-me-filter");
       if (saved) {
@@ -235,46 +243,67 @@ export default {
       this.loadRecords();
     }
   },
+  onHide() {
+    this.pageVisible = false;
+    this.thumbnailGeneration++;
+  },
+  onUnload() {
+    this.pageVisible = false;
+    this.thumbnailGeneration++;
+  },
   methods: {
     formatDate,
     ratingLabel,
     foodVisual,
     foodSrc,
+    mealTitle(record) {
+      const dishes = record.dishes?.length ? record.dishes : [{ dish_name: record.dish_name }];
+      return dishes.length === 1 ? dishes[0].dish_name : `${dishes[0].dish_name} 等 ${dishes.length} 道菜`;
+    },
     async refresh() {
       this.refreshing = true;
       try {
-        await this.loadRecords();
+        await this.loadRecords(true);
       } finally {
         this.refreshing = false;
       }
     },
-    async loadRecords() {
+    applyRecords(rows) {
+      const next = Array.isArray(rows) ? rows : [];
+      const thumbnails = {};
+      for (const row of next) {
+        const old = this.records.find((r) => r.id === row.id);
+        if (row.images?.[0]?.id && row.images[0].id === old?.images?.[0]?.id && this.thumbnails[row.id])
+          thumbnails[row.id] = this.thumbnails[row.id];
+      }
+      this.thumbnails = thumbnails;
+      this.records = next;
+      this.loadThumbnails();
+    },
+    async loadRecords(force = false) {
+      // Click handlers pass an event object. Only an explicit true forces refresh.
+      force = force === true;
       if (this.fetching) return;
       this.fetching = true;
       this.loading = true;
       this.error = "";
+      const cachedRows = cachedResponse("/records?limit=200");
+      const cachedCategories = cachedResponse("/categories");
+      if (Array.isArray(cachedRows)) this.applyRecords(cachedRows);
+      if (Array.isArray(cachedCategories)) this.categories = cachedCategories;
       try {
-        const [rows, cats] = await Promise.all([
-          request("/records?limit=200"),
-          request("/categories"),
+        const results = await Promise.allSettled([
+          request("/records?limit=200", { force }).then((rows) => {
+            this.applyRecords(rows);
+            this.loading = false;
+          }),
+          request("/categories", { force }).then((cats) => {
+            this.categories = cats;
+            if (this.filter && !cats.some((c) => c.id === this.filter)) this.filter = "";
+          }),
         ]);
-        const next = Array.isArray(rows) ? rows : [];
-        const thumbnails = {};
-        for (const row of next) {
-          const old = this.records.find((r) => r.id === row.id);
-          if (
-            row.images?.[0]?.id &&
-            row.images[0].id === old?.images?.[0]?.id &&
-            this.thumbnails[row.id]
-          )
-            thumbnails[row.id] = this.thumbnails[row.id];
-        }
-        this.thumbnails = thumbnails;
-        this.records = next;
-        this.categories = cats;
-        if (this.filter && !cats.some((c) => c.id === this.filter))
-          this.filter = "";
-        this.loadThumbnails();
+        const failure = results.find((result) => result.status === "rejected");
+        if (failure) this.error = failure.reason.message;
       } catch (e) {
         this.error = e.message;
       } finally {
@@ -283,15 +312,23 @@ export default {
       }
     },
     async loadThumbnails() {
-      for (const r of this.records) {
-        if (r.images?.length && !this.thumbnails[r.id]) {
-          try {
-            this.thumbnails[r.id] = await privateImage(r.images[0].id);
-          } catch {
-            /* Keep the food illustration when a private photo cannot load. */
-          }
+      const generation = ++this.thumbnailGeneration;
+      const isActive = () =>
+        this.pageVisible && this.thumbnailGeneration === generation;
+      const pending = this.records.filter(
+        (record) => record.images?.length && !this.thumbnails[record.id],
+      );
+      await forEachConcurrent(pending, 4, async (record) => {
+        try {
+          const imageId = record.images[0].id;
+          const thumbnail = await privateImage(imageId);
+          if (isActive() && this.records.some(
+            (row) => row.id === record.id && row.images?.[0]?.id === imageId,
+          )) this.thumbnails[record.id] = thumbnail;
+        } catch {
+          /* Keep the food illustration when a private photo cannot load. */
         }
-      }
+      }, isActive);
     },
     async openRecord(r) {
       this.selected = r;
@@ -370,7 +407,7 @@ export default {
           }
           uni.showModal({
             title: "删除记录",
-            content: `确定删除“${record.dish_name}”？`,
+            content: `确定删除“${this.mealTitle(record)}”这次用餐记录？`,
             confirmColor: "#bb6658",
             success: async (r) => {
               if (!r.confirm) return;
@@ -540,6 +577,15 @@ export default {
   display: flex;
   align-items: center;
   gap: 5px;
+}
+.meal-dish-summary {
+  display: block;
+  margin-top: 7px;
+  color: #948674;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .rating-face {
   width: 17px;

@@ -22,7 +22,7 @@
         <image
           :src="
             foodSrc(
-              selectedCategory?.name || form.dish_name || '米饭',
+              selectedCategory?.name || dishes[0]?.dish_name || '米饭',
               selectedCategory?.icon_key,
             )
           "
@@ -32,20 +32,37 @@
         class="form-card"
         :class="{ locked: busy || loadingRecord || !!loadError }"
       >
-        <view class="field">
-          <text class="form-label">
-            菜名
-            <text class="required">*</text>
-          </text>
-          <input
-            v-model="form.dish_name"
-            class="soft-input"
-            maxlength="120"
-            placeholder="比如：酸汤面"
-          />
+        <view class="field dishes-field">
+          <view class="dishes-heading">
+            <text class="form-label">这顿吃了什么 <text class="required">*</text></text>
+            <text class="dish-count">{{ dishes.length }} 道</text>
+          </view>
+          <view v-for="(dish, index) in dishes" :key="dish.key" class="dish-card">
+            <view class="dish-card-heading">
+              <text>菜品 {{ index + 1 }}</text>
+              <button v-if="dishes.length > 1" class="remove-dish" @click="removeDish(index)">移除</button>
+            </view>
+            <input v-model="dish.dish_name" class="soft-input" maxlength="120" placeholder="比如：烤生蚝、炒米粉" />
+            <input v-model="dish.stall_name" class="soft-input stall-input" maxlength="120" placeholder="档口 / 摊位（选填）" />
+            <view class="split-row dish-options">
+              <view>
+                <text class="form-label">分类</text>
+                <picker :range="categoryNames" :value="dish.category_id ? categories.findIndex((c) => c.id === dish.category_id) + 1 : 0" @change="chooseDishCategory(index, $event)">
+                  <view class="picker-value">{{ dishCategoryName(dish) }}<text>⌄</text></view>
+                </picker>
+              </view>
+              <view>
+                <text class="form-label">这道菜</text>
+                <view class="dish-rating-options">
+                  <text v-for="r in ratings" :key="r.value" :class="[{ active: dish.rating === r.value }, r.value]" @click="dish.rating = r.value">{{ r.label }}</text>
+                </view>
+              </view>
+            </view>
+          </view>
+          <button class="add-dish-button" @click="addDish">＋ 再加一道菜</button>
         </view>
         <view class="field">
-          <text class="form-label">店铺</text>
+          <text class="form-label">用餐地点 / 店铺</text>
           <input
             v-model="form.shop_name"
             class="soft-input"
@@ -53,52 +70,12 @@
             placeholder="在哪家店吃的？"
           />
         </view>
-        <view class="field split-row">
-          <view>
-            <text class="form-label">分类</text>
-            <picker
-              :range="categoryNames"
-              :value="
-                selectedCategory
-                  ? categories.findIndex((c) => c.id === selectedCategory.id) +
-                    1
-                  : 0
-              "
-              @change="chooseCategory"
-            >
-              <view class="picker-value">
-                {{ selectedCategory?.name || "选择分类" }}
-                <text>⌄</text>
-              </view>
-            </picker>
-          </view>
-          <view>
-            <text class="form-label">价格（元）</text>
+        <view class="field">
+          <text class="form-label">本次总花费（元）</text>
             <view class="price-wrap">
               <text>¥</text>
               <input v-model="price" type="digit" placeholder="0.00" />
             </view>
-          </view>
-        </view>
-        <view class="field">
-          <text class="form-label">这顿感觉怎么样？</text>
-          <view class="rating-options">
-            <view
-              v-for="r in ratings"
-              :key="r.value"
-              :class="[
-                'rating-option',
-                r.value,
-                { active: form.rating === r.value },
-              ]"
-              @click="form.rating = r.value"
-            >
-              <view class="face">
-                {{ r.value === "good" ? "◡" : r.value === "bad" ? "⌢" : "−" }}
-              </view>
-              <text>{{ r.label }}</text>
-            </view>
-          </view>
         </view>
         <view class="field">
           <text class="form-label">用餐日期</text>
@@ -212,6 +189,7 @@ import {
   privateImageFile,
 } from "../../lib/api";
 import { guardAuth, toast } from "../../lib/common";
+import { forEachConcurrent } from "../../lib/concurrency";
 import { localDate, recordPayload } from "../../lib/records";
 export default {
   components: { AppIcon },
@@ -220,12 +198,15 @@ export default {
     return {
       recordId: null,
       loadingRecord: false,
+      photoGeneration: 0,
       loadError: "",
       existingPhotos: [],
       originalRecord: null,
       categories: [],
       categoryNames: [],
       selectedCategory: null,
+      dishes: [{ key: 1, dish_name: "", category_id: null, rating: "good", stall_name: "" }],
+      nextDishKey: 2,
       date: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`,
       price: "",
       photos: [],
@@ -250,37 +231,54 @@ export default {
     if (!guardAuth()) return;
     this.recordId = options?.id || null;
     this.loadingRecord = !!this.recordId;
-    await this.loadCategories();
-    if (this.recordId) await this.loadRecord();
+    await Promise.all([
+      this.loadCategories(),
+      this.recordId ? this.loadRecord() : Promise.resolve(),
+    ]);
   },
   onUnload() {
+    this.photoGeneration++;
     clearTimeout(this.returnTimer);
   },
   methods: {
     async loadRecord() {
+      const generation = ++this.photoGeneration;
       this.loadingRecord = true;
       this.loadError = "";
       try {
         const record = await request(`/records/${this.recordId}`);
+        if (generation !== this.photoGeneration) return;
         this.originalRecord = record;
         for (const key of Object.keys(this.form))
           this.form[key] = record[key] ?? (key === "category_id" ? null : "");
+        const savedDishes = record.dishes?.length
+          ? record.dishes
+          : [{ dish_name: record.dish_name, category_id: record.category_id, rating: record.rating }];
+        this.dishes = savedDishes.map((dish, index) => ({
+          key: index + 1,
+          dish_name: dish.dish_name || "",
+          category_id: dish.category_id || null,
+          rating: dish.rating || "good",
+          stall_name: dish.stall_name || "",
+        }));
+        this.nextDishKey = this.dishes.length + 1;
         this.price =
           record.price_cents == null
             ? ""
             : (record.price_cents / 100).toFixed(2);
         this.date = localDate(record.eaten_at);
-        this.selectedCategory =
-          this.categories.find((c) => c.id === record.category_id) || null;
+        this.selectedCategory = this.categories.find((c) => c.id === this.dishes[0]?.category_id) || null;
         this.existingPhotos = (record.images || []).map((image) => ({
           ...image,
           src: "",
         }));
-        for (const image of this.existingPhotos) {
+        // Photos update separately so a slow download never locks the form.
+        forEachConcurrent(this.existingPhotos, 4, async (image) => {
           try {
-            image.src = await privateImage(image.id);
+            const src = await privateImage(image.id);
+            if (generation === this.photoGeneration) image.src = src;
           } catch {}
-        }
+        }, () => generation === this.photoGeneration);
       } catch (e) {
         this.loadError = e.message;
       } finally {
@@ -327,16 +325,26 @@ export default {
           "未分类",
           ...this.categories.map((item) => item.name),
         ];
+        this.selectedCategory = this.categories.find((item) => item.id === this.dishes[0]?.category_id) || null;
       } catch (error) {
         this.error = `读取分类失败：${error.message}`;
       }
     },
-    chooseCategory(event) {
-      this.selectedCategory =
-        this.categories[Number(event.detail.value) - 1] || null;
-      this.form.category_id = this.selectedCategory
-        ? this.selectedCategory.id
-        : null;
+    dishCategoryName(dish) {
+      return this.categories.find((category) => category.id === dish.category_id)?.name || "选择分类";
+    },
+    chooseDishCategory(index, event) {
+      const category = this.categories[Number(event.detail.value) - 1] || null;
+      this.dishes[index].category_id = category?.id || null;
+      if (index === 0) this.selectedCategory = category;
+    },
+    addDish() {
+      if (this.dishes.length >= 20) return toast("一顿最多添加 20 道菜");
+      this.dishes.push({ key: this.nextDishKey++, dish_name: "", category_id: null, rating: "good", stall_name: "" });
+    },
+    removeDish(index) {
+      this.dishes.splice(index, 1);
+      if (index === 0) this.selectedCategory = this.categories.find((category) => category.id === this.dishes[0]?.category_id) || null;
     },
     pickPhoto() {
       uni.chooseImage({
@@ -359,15 +367,22 @@ export default {
     },
     async save() {
       if (this.busy || this.loadingRecord || this.loadError) return;
-      if (!this.form.dish_name.trim()) {
-        this.error = "请先填写菜名。";
+      if (!this.dishes.length || this.dishes.some((dish) => !dish.dish_name.trim())) {
+        this.error = "请填写每道菜的名称，或移除空白菜品。";
         return;
       }
       this.busy = true;
       this.error = "";
       try {
+        const mealForm = {
+          ...this.form,
+          dish_name: this.dishes[0].dish_name,
+          category_id: this.dishes[0].category_id,
+          rating: this.dishes[0].rating,
+          dishes: this.dishes.map(({ dish_name, category_id, rating, stall_name }) => ({ dish_name: dish_name.trim(), category_id, rating, stall_name: stall_name.trim() })),
+        };
         const payload = recordPayload(
-          this.form,
+          mealForm,
           this.price,
           this.date,
           this.originalRecord,
@@ -458,6 +473,85 @@ export default {
 .field {
   padding: 16px 0;
   border-bottom: 1px solid #f3eee4;
+}
+.dishes-heading,
+.dish-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.dish-count,
+.dish-card-heading,
+.remove-dish {
+  color: #aa997a;
+  font-size: 11px;
+}
+.dish-card {
+  padding: 12px;
+  margin-bottom: 10px;
+  border: 1px solid #eee7d9;
+  border-radius: 14px;
+  background: #fffdf8;
+}
+.dish-card-heading {
+  margin-bottom: 10px;
+}
+.remove-dish {
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 3px 0 3px 10px;
+  background: transparent;
+  line-height: 1.4;
+}
+.dish-card > .soft-input + .soft-input {
+  margin-top: 8px;
+}
+.stall-input {
+  color: #766b59;
+}
+.dish-options {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+.dish-options > view {
+  flex: 1;
+  min-width: 0;
+}
+.dish-rating-options {
+  display: flex;
+  gap: 4px;
+  height: 43px;
+  align-items: stretch;
+}
+.dish-rating-options text {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: #f8f5ed;
+  color: #958a78;
+  font-size: 10px;
+}
+.dish-rating-options text.active {
+  border-color: #f0d983;
+  background: #fff4cd;
+  color: #836625;
+}
+.add-dish-button {
+  width: 100%;
+  height: 39px;
+  margin: 0;
+  border: 1px dashed #e6d8b8;
+  border-radius: 12px;
+  background: #fffaf0;
+  color: #987e4b;
+  font-size: 12px;
+  line-height: 37px;
 }
 .field:last-child {
   border: 0;

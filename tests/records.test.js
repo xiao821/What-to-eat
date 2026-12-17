@@ -36,6 +36,21 @@ test("empty price clears amount while zero remains a valid amount", () => {
   );
   assert.throws(() => recordPayload(form, "18.555", "2026-12-15"), /两位小数/);
 });
+test("meal payload keeps each dish and its optional stall details", () => {
+  const data = recordPayload({
+    ...form,
+    dishes: [
+      { dish_name: "烤生蚝", category_id: "seafood", rating: "good", stall_name: "阿强档口" },
+      { dish_name: "炒米粉", category_id: "noodles", rating: "ok", stall_name: "" },
+    ],
+  }, "86.5", "2026-12-17");
+  assert.equal(data.price_cents, 8650);
+  assert.equal(data.dish_name, "烤生蚝");
+  assert.deepEqual(data.dishes, [
+    { dish_name: "烤生蚝", category_id: "seafood", rating: "good", stall_name: "阿强档口" },
+    { dish_name: "炒米粉", category_id: "noodles", rating: "ok", stall_name: "" },
+  ]);
+});
 test("explicit category icon overrides name matching and old categories retain fallback", () => {
   assert.equal(foodVisual("酸汤面", "drink").key, "drink");
   assert.equal(foodVisual("酸汤面", null).key, "noodles");
